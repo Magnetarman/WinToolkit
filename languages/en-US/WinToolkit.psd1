@@ -71,14 +71,14 @@ bitlocker.status.unknown = Unknown
 # BEGIN confirm translations
 # -- Informational — status, progress, notes
 
-confirm.profile.accept = Yes, I understand what I am doing and accept responsibility if files are deleted
+confirm.profile.accept = Yes, I accept permanent deletion of local accounts and profile data
 confirm.profile.sure = Are you absolutely sure?
-confirm.profile.yes = Yes, delete user profiles
+confirm.profile.yes = Yes, delete local accounts and user profiles
 
 # -- Warning — warnings, cautions, recoverable issues
 
-confirm.profile.warn1 = WARNING: this option will delete all Windows user profiles except the current user.
-confirm.profile.warn2 = Data stored in deleted profiles cannot be recovered.
+confirm.profile.warn1 = WARNING: this option permanently deletes eligible Windows user profiles and local accounts, including accounts whose profiles are already gone. Current, built-in/system, and active users are excluded.
+confirm.profile.warn2 = Deleted local accounts and data stored in deleted profiles cannot be recovered.
 
 # END confirm translations
 
@@ -193,7 +193,7 @@ script.Uninstall-Office = Remove Office
 script.VideoDriverReinstall = Reinstall video driver
 script.WinBackupDriver = PC driver backup
 script.WinCleaner = Temporary file cleanup
-script.WinDeleteUserProfiles = Delete Windows user profiles
+script.WinDeleteUserProfiles = Delete Windows accounts, user profiles and residual folders
 script.WinExportLog = Export WinToolkit logs
 script.WinReinstallStore = Winget/WinStore reset
 script.WinRepairToolkit = Windows repair
@@ -443,6 +443,12 @@ toolText.operationsCompletedSuccessfully0 = Complete operations successfully: {0
 toolText.planActivated = Plan activated.
 toolText.planCreated = Plan created.
 toolText.registeredProfilesRemoved0 = Registered profiles removed: {0}
+toolText.localAccountsSelectedForAutomaticRemoval0 = Local accounts selected for automatic removal: {0}
+toolText.localAccountRemoved01 = Local account removed: {0} ({1}).
+toolText.localAccountRemovalFailed01 = Failed to remove local account {0}: {1}
+toolText.localAccountStillExists0 = Local account still exists after deletion: {0}
+toolText.localAccountProtected0 = Local account {0} is protected or in use; deletion was skipped.
+toolText.localAccountsRemoved0 = Local accounts removed: {0}
 toolText.reinstalled0 = 'Reinstall {0}.'
 toolText.reinstallingXboxGameBarApp = Reinstalling Xbox Game Bar & App.
 toolText.removed0 = 'Remove {0}'
@@ -461,7 +467,6 @@ toolText.startingOfficeBasicInstallation = Starting Office Basic installation.
 toolText.systemOptimizedForGaming = System optimized for gaming.
 toolText.taskEnabled0 = Task enabled: {0}.
 toolText.telemetryAndPrivacyOfficeDisabled = Telemetry and Privacy Office disabled.
-toolText.threadsConfigured0 = Configure threads: {0}
 toolText.unableToActivatePlan = Unable to activate plan.
 toolText.unableToCompletelyDelete0FileInUse = Unable to completely delete {0} - file in use.
 toolText.unigetUiInstallationFinishedWithCode0 = UniGet UI installation finished with code: {0}.
@@ -766,7 +771,6 @@ toolText.restartRecommendedBeforePerformingRepairs = Restart recommended before 
 toolText.restorationOfUpdateServices = Restoration of update services.
 toolText.restoringRenamedDlls = Restoring renamed DLLs.
 toolText.restoringWindowsUpdateRegistryKeys = Restoring Windows Update registry keys.
-toolText.runspaceError0 = Runspace error: {0}
 toolText.safeModeConfigurationError0 = Safe Mode configuration error: {0}.
 toolText.scanningRegisteredLocalProfiles = Scanning registered local profiles.
 toolText.searchForOfficeInstallations = Search for Office installations.
