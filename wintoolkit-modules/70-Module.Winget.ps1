@@ -449,7 +449,7 @@ function Reset-Winget {
     Stop-ToolkitProcesses -ProcessNames $AppConfig.WingetProcesses
 
     try {
-    # Phase 1: Core recovery
+        # Phase 1: Core recovery
         Write-StyledMessage -Type Info -Text ("⚡ " + (Get-SourceTextLoc 'uiText.phase1CoreRecoveryVcAppxDependenciesMsixbundle'))
 
         if (-not (Test-VCRedistInstalled) -or $Force) {
@@ -495,7 +495,7 @@ function Reset-Winget {
             Write-StyledMessage -Type Success -Text ((Get-SourceTextLoc 'uiText.phase1CompletedOperationalWinget'))
         }
         else {
-        # Phase 2: Advanced recovery
+            # Phase 2: Advanced recovery
             Write-StyledMessage -Type Warning -Text ((Get-SourceTextLoc 'uiText.phase1InsufficientStartingPhase2AdvancedRecovery'))
             $null = _Install-WingetAdvanced
             $null = _Repair-WingetDatabase
