@@ -1,3 +1,4 @@
+# WinToolkit CI/CD V4.2.0
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0.0' }
 <#
 Loads localization definitions without running toolkit startup or touching the real language cache.
