@@ -1,4 +1,3 @@
-# Coordinate registered-profile and residual-folder cleanup with shared protections and result reporting.
 function WinDeleteUserProfiles {
     <#
     .SYNOPSIS
@@ -256,7 +255,7 @@ function WinDeleteUserProfiles {
         )
 
         # Never construct a destructive registry path from a missing or placeholder SID.
-        if ([string]::IsNullOrWhiteSpace($Sid) -or $Sid -eq 'NULL') { 
+        if ([string]::IsNullOrWhiteSpace($Sid) -or $Sid -eq 'NULL') {
             return $false
         }
 
@@ -270,12 +269,10 @@ function WinDeleteUserProfiles {
         try {
             Remove-Item -LiteralPath $profileRegKey -Recurse -Force -ErrorAction Stop
             Write-ProfileCleanupMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.registryEntryRemovedForSid01' -Args @($UserName, $Sid))
-            
             return $true
         }
         catch {
             Write-ProfileCleanupMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.failedToRemoveRegistryEntryForSid01' -Args @($UserName, $($_.Exception.Message)))
-            
             return $false
         }
     }
@@ -289,7 +286,6 @@ function WinDeleteUserProfiles {
         }
         catch {
             Write-ProfileCleanupMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.cimProfileDetectionFailed0' -Args @($($_.Exception.Message)))
-            
             return , $pathSet
         }
 
@@ -613,12 +609,12 @@ function WinDeleteUserProfiles {
             }
 
             $results.Add([PSCustomObject]@{
-                    Type     = 'ResidualFolder'
-                    UserName = $folder.Name
-                    Path     = $folder.Path
-                    Success  = $success
-                    Duration = $duration
-                }) | Out-Null
+                Type     = 'ResidualFolder'
+                UserName = $folder.Name
+                Path     = $folder.Path
+                Success  = $success
+                Duration = $duration
+            }) | Out-Null
         }
 
         Write-ProgressUpdate -Activity (Get-SourceTextLoc 'toolText.extra.removingResidualFoldersInCUsers') -Status (Get-SourceTextLoc 'uiText.completed') -Percent 100 -Icon '✅'
