@@ -77,6 +77,23 @@ Describe 'Build Pipeline — Source Consistency' {
         $code = Get-Content -Raw -Path $script:CompilerPath
         $code | Should -Match '\[switch\]\$Minify'
     }
+
+    It 'Source files must not contain trailing whitespace' {
+        $folders = @($script:ToolFolder, (Join-Path $script:RepoRoot 'wintoolkit-modules'))
+        $offenders = @()
+        foreach ($folder in $folders) {
+            if (-not (Test-Path -LiteralPath $folder)) { continue }
+            foreach ($file in Get-ChildItem -Path $folder -Filter '*.ps1' -File) {
+                $lineNumber = 0
+                foreach ($line in Get-Content -LiteralPath $file.FullName) {
+                    $lineNumber++
+                    if ($line -match '\s+$') { $offenders += "$($file.Name):$lineNumber" }
+                }
+            }
+        }
+        $offenders | Should -BeNullOrEmpty `
+            -Because 'trailing whitespace fails PSScriptAnalyzer PSAvoidTrailingWhitespace and can break the console/log table layout'
+    }
 }
 
 Describe 'Build Pipeline — Entry Function Injection' {
