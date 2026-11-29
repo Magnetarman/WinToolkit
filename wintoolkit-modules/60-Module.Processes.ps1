@@ -371,7 +371,7 @@ function Invoke-ToolkitDownload {
         try {
             Write-StyledMessage -Type 'Info' -Text ("📥 " + (Get-SourceTextLoc 'uiText.download0' -Args @($Description)))
 
-        # Create the parent directory if it does not exist
+            # Create the parent directory if it does not exist
             $parentDir = Split-Path -Parent $OutputPath
             if (-not (Test-Path $parentDir)) {
                 New-Item -Path $parentDir -ItemType Directory -Force | Out-Null
@@ -468,11 +468,11 @@ function Invoke-ToolkitDownload {
                             $col = 'Cyan'
                         }
                         else {
-                # === Progress bar COMPLETELY INDEPENDENT of the download ===
+                            # === Progress bar COMPLETELY INDEPENDENT of the download ===
                             # Use only elapsed time since the fake bar appeared
                             if ($fakeProgressStart) {
                                 $elapsed = ((Get-Date) - $fakeProgressStart).TotalSeconds
-                    # Smooth, predictable ramp - maximum 95% during the download
+                                # Smooth, predictable ramp - maximum 95% during the download
                                 # (100% is forced only when the file is written to disk)
                                 $percent = [math]::Min(95, [math]::Floor(8 + ($elapsed * 1.52)))
                             }
@@ -493,7 +493,7 @@ function Invoke-ToolkitDownload {
                             $shouldUpdate = $true
                         }
                         elseif ($totalBytes -gt 0) {
-                    # Known size: rate-limited + percent change (smooth, without erratic jumps)
+                            # Known size: rate-limited + percent change (smooth, without erratic jumps)
                             if ($percent -ne $lastPercent -and $timeSinceLast -gt 250) {
                                 $shouldUpdate = $true
                             }
@@ -533,7 +533,7 @@ function Invoke-ToolkitDownload {
             }
         }
         catch {
-        # Clean up on error
+            # Clean up on error
             if (Test-Path $OutputPath) {
                 Remove-Item $OutputPath -Force -ErrorAction SilentlyContinue
             }
