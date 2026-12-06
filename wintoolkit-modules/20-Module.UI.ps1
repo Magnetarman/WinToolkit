@@ -42,7 +42,8 @@ function Clear-ProgressLine {
             }
 
             $width = $rawUI.WindowSize.Width - 1
-            Write-Host "`r$(' ' * $width)`r" -NoNewline
+            # No active progress region: do not clobber the current line.
+            return
         }
         catch {
             Write-Host "`r                                                                                `r" -NoNewline
