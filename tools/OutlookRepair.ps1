@@ -6,8 +6,12 @@
         Attaches to the current Outlook profile via COM, distinguishes cloud accounts
         (Exchange/IMAP) from local archives (POP3/PST) and applies a differentiated
         repair strategy:
-          * Cloud accounts -> safely empties the "Deleted Items" folder.
-          * Local PST archives -> launches SCANPST.EXE (GUI, requires manual interaction).
+          * Cloud accounts -> safely empties the per-store "Deleted Items" folder.
+          * Local PST archives -> collects the .pst paths, closes Outlook via COM
+            (Quit), then launches SCANPST.EXE (GUI, requires manual interaction)
+            on each file, optionally waiting for it to close.
+        Helper condivisi (module 85/60): Get-OfficeExecutablePath, Clear-OfficeCache,
+        Connect-Outlook, Set-RegistryValue, Release-ComObject(s).
     .PARAMETER NoWaitForScanPst
         Launches SCANPST without waiting for the GUI to close.
     .PARAMETER SuppressIndividualReboot
@@ -30,109 +34,41 @@
     # Outlook Object Model constants.
     $olFolderDeletedItems = 3   # Deleted Items folder
     $olStoreExchange = 1        # Exchange store
-    $olStoreImap = 2           # IMAP store
+    $olStoreImap = 2            # IMAP store
     $olStoreExchangeOther = 3   # Exchange store (variant)
 
-    # Standard SCANPST.EXE locations (Office Click-to-Run, 64-bit and 32-bit).
-    $scanPstCandidatePaths = @(
-        "${env:ProgramFiles}\Microsoft Office\root\Office16\SCANPST.EXE",
-        "${env:ProgramFiles(x86)}\Microsoft Office\root\Office16\SCANPST.EXE"
-    )
-
     # ==========================================================================
-    # HELPER: release a COM object cleanly to avoid zombie processes.
-    # ==========================================================================
-    function Release-ComObject {
-        param([object]$ComObject)
-        if ($null -eq $ComObject) { return }
-        try {
-            while ([System.Runtime.Interopservices.Marshal]::ReleaseComObject($ComObject) -gt 0) { }
-        }
-        catch { }
-        [System.Runtime.Interopservices.Marshal]::FinalReleaseComObject($ComObject) 2>$null
-        [System.GC]::Collect()
-        [System.GC]::WaitForPendingFinalizers()
-    }
-
-    # ==========================================================================
-    # HELPER: locate SCANPST.EXE in the standard Office paths.
-    # Returns the full path when found, otherwise $null.
-    # ==========================================================================
-    function Get-ScanPstPath {
-        foreach ($candidatePath in $scanPstCandidatePaths) {
-            try {
-                if (Test-Path -LiteralPath $candidatePath -PathType Leaf -ErrorAction Stop) {
-                    return $candidatePath
-                }
-            }
-            catch { }
-        }
-        return $null
-    }
-
-    # ==========================================================================
-    # HELPER: connect to Outlook via COM (attach to running instance or create new).
-    # Returns the Outlook.Application COM object, or $null on failure.
-    # ==========================================================================
-    function Connect-Outlook {
-        try {
-            $outlook = [Runtime.Interopservices.Marshal]::GetActiveObject('Outlook.Application')
-            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.outlookAlreadyRunningAttached')
-            return $outlook
-        }
-        catch {
-            Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.outlookNotRunningStartingCom')
-        }
-        try {
-            $outlook = New-Object -ComObject Outlook.Application
-            $null = $outlook.GetNamespace('MAPI')
-            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.outlookComInstanceCreated')
-            return $outlook
-        }
-        catch {
-            Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.cannotCreateOutlookCom0' -Args @($($_.Exception.Message)))
-            return $null
-        }
-    }
-
-    # ==========================================================================
-    # HELPER: clean the "Deleted Items" folder for cloud accounts (Exchange/IMAP).
+    # HELPER: clean the per-store "Deleted Items" folder for cloud accounts.
+    # $StoreName e calcolato UNA volta dal chiamante (niente fallback duplicati).
+    # Il rilascio COM avviene solo nel finally: niente release anticipati duplicati
+    # e niente GC per-item (la raccolta avviene una sola volta alla fine).
     # ==========================================================================
     function Repair-CloudAccount {
         param(
             [Parameter(Mandatory = $true)][object]$Store,
-            [Parameter(Mandatory = $true)][object]$Namespace
+            [Parameter(Mandatory = $true)][string]$StoreName
         )
-        $storeName = 'Unknown'
-        try { $storeName = $Store.DisplayName } catch { }
+        $deletedFolder = $null
+        $items = $null
         try {
-            Write-StyledMessage -Type 'Info' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.cloudAccountCleaningDeletedItems')"
-            $deletedFolder = $null
-            try { $deletedFolder = $Namespace.GetDefaultFolder($olFolderDeletedItems) }
+            Write-StyledMessage -Type 'Info' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.cloudAccountCleaningDeletedItems')"
+            try { $deletedFolder = $Store.GetDefaultFolder($olFolderDeletedItems) }
             catch {
-                Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.cannotAccessDeletedItems0' -Args @($($_.Exception.Message)))"
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.cannotAccessDeletedItems0' -Args @($($_.Exception.Message)))"
                 return
             }
             if ($null -eq $deletedFolder) {
-                Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.deletedItemsFolderUnavailable')"
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.deletedItemsFolderUnavailable')"
                 return
             }
-            $items = $null
-            try { $items = $deletedFolder.Items }
-            catch {
-                Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.cannotEnumerateDeletedItems0' -Args @($($_.Exception.Message)))"
-                Release-ComObject -ComObject $deletedFolder
-                return
-            }
+            $items = $deletedFolder.Items
             $itemCount = 0
             try { $itemCount = $items.Count } catch { $itemCount = 0 }
             if ($itemCount -eq 0) {
-                Write-StyledMessage -Type 'Success' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.deletedItemsAlreadyEmpty')"
-                Release-ComObject -ComObject $items
-                Release-ComObject -ComObject $deletedFolder
+                Write-StyledMessage -Type 'Success' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.deletedItemsAlreadyEmpty')"
                 return
             }
-            Write-StyledMessage -Type 'Info' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.found0ItemsToRemove' -Args @($itemCount))"
+            Write-StyledMessage -Type 'Info' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.found0ItemsToRemove' -Args @($itemCount))"
             # Iterate backwards so item indices stay valid while deleting.
             for ($i = $itemCount; $i -ge 1; $i--) {
                 $item = $null
@@ -141,75 +77,82 @@
                     $item.Delete()
                 }
                 catch {
-                    Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.cannotDeleteItem01' -Args @($i, $($_.Exception.Message)))"
+                    Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.cannotDeleteItem01' -Args @($i, $($_.Exception.Message)))"
                 }
                 finally {
                     if ($null -ne $item) { Release-ComObject -ComObject $item }
                 }
             }
-            Write-StyledMessage -Type 'Success' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.deletedItemsCleanupComplete')"
+            Write-StyledMessage -Type 'Success' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.deletedItemsCleanupComplete')"
         }
         catch {
-            Write-StyledMessage -Type 'Error' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.criticalErrorCloudCleanup0' -Args @($($_.Exception.Message)))"
+            Write-StyledMessage -Type 'Error' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.criticalErrorCloudCleanup0' -Args @($($_.Exception.Message)))"
         }
         finally {
-            if ($null -ne $items) { Release-ComObject -ComObject $items }
-            if ($null -ne $deletedFolder) { Release-ComObject -ComObject $deletedFolder }
+            Release-ComObjects -ComObjects @($items, $deletedFolder) -SkipGC
         }
     }
 
     # ==========================================================================
-    # HELPER: conservative repair for local archives (POP3/PST) via SCANPST.EXE.
+    # HELPER: validate a local archive (POP3/PST) and collect its path.
+    # NON lancia SCANPST: Outlook deve essere chiuso prima (il chiamante fa Quit).
+    # Restituisce il path .pst valido, altrimenti $null.
     # ==========================================================================
-    function Repair-Pop3PstAccount {
+    function Get-LocalPstPath {
         param(
             [Parameter(Mandatory = $true)][object]$Store,
-            [string]$ScanPstPath
+            [Parameter(Mandatory = $true)][string]$StoreName
         )
-        $storeName = 'Unknown'
-        try { $storeName = $Store.DisplayName } catch { }
         try {
-            Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.localArchiveConservativeApproach')"
+            Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.localArchiveConservativeApproach')"
             $pstPath = $null
             try { $pstPath = $Store.FilePath }
             catch {
-                Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.cannotGetPstPath')"
-                return
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.cannotGetPstPath')"
+                return $null
             }
             if ([string]::IsNullOrWhiteSpace($pstPath)) {
-                Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.emptyPstPathSkipping')"
-                return
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.emptyPstPathSkipping')"
+                return $null
             }
             if (-not (Test-Path -LiteralPath $pstPath -PathType Leaf -ErrorAction SilentlyContinue)) {
-                Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.pstFileNotFound0' -Args @($pstPath))"
-                return
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.pstFileNotFound0' -Args @($pstPath))"
+                return $null
             }
             if (-not $pstPath.EndsWith('.pst', [System.StringComparison]::OrdinalIgnoreCase)) {
-                Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.nonPstExtensionSkipping0' -Args @($pstPath))"
-                return
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.nonPstExtensionSkipping0' -Args @($pstPath))"
+                return $null
             }
-            Write-StyledMessage -Type 'Info' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.pstFileFound0' -Args @($pstPath))"
-            if (-not $ScanPstPath) {
-                # SCANPST.EXE not found: Outlook Classic may not be installed.
-                Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.scanpstNotFoundOutlookClassicMaybeNotInstalled')
-                return
-            }
-            Write-StyledMessage -Type 'Info' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.startingScanpstFor0' -Args @($pstPath))"
-            Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.scanpstGuiManualStartRequired')
-            $arguments = "-file `"$pstPath`""
-            try {
-                $process = Start-Process -FilePath $ScanPstPath -ArgumentList $arguments -PassThru -ErrorAction Stop
-                Write-StyledMessage -Type 'Success' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.scanpstStarted0' -Args @($process.Id))"
-                if (-not $NoWaitForScanPst) {
-                    Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.waitForRepairToFinish')
-                }
-            }
-            catch {
-                Write-StyledMessage -Type 'Error' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.cannotStartScanpst0' -Args @($($_.Exception.Message)))"
+            Write-StyledMessage -Type 'Info' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.pstFileFound0' -Args @($pstPath))"
+            return $pstPath
+        }
+        catch {
+            Write-StyledMessage -Type 'Error' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.errorManagingPst0' -Args @($($_.Exception.Message)))"
+            return $null
+        }
+    }
+
+    # ==========================================================================
+    # HELPER: launch SCANPST.EXE for one .pst (effective -NoWaitForScanPst).
+    # ==========================================================================
+    function Invoke-ScanPstRepair {
+        param(
+            [Parameter(Mandatory = $true)][string]$StoreName,
+            [Parameter(Mandatory = $true)][string]$PstPath,
+            [Parameter(Mandatory = $true)][string]$ScanPstPath
+        )
+        Write-StyledMessage -Type 'Info' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.startingScanpstFor0' -Args @($PstPath))"
+        Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.scanpstGuiManualStartRequired')
+        try {
+            $process = Start-Process -FilePath $ScanPstPath -ArgumentList "-file `"$PstPath`"" -PassThru -ErrorAction Stop
+            Write-StyledMessage -Type 'Success' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.scanpstStarted0' -Args @($process.Id))"
+            if (-not $NoWaitForScanPst) {
+                Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.waitForRepairToFinish')
+                $process.WaitForExit()
             }
         }
         catch {
-            Write-StyledMessage -Type 'Error' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.errorManagingPst0' -Args @($($_.Exception.Message)))"
+            Write-StyledMessage -Type 'Error' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.cannotStartScanpst0' -Args @($($_.Exception.Message)))"
         }
     }
 
@@ -218,17 +161,16 @@
     # Sets SyncWindowSetting=6 / SyncWindowSettingDays=0 so Outlook keeps only the
     # last 6 months of mail in the local cache; older messages are downloaded on
     # demand when opened. Applies to HKCU and the Policies hive (admin override).
+    # Usa Set-RegistryValue condiviso (niente Test-Path/New-Item/Set-ItemProperty a mano).
     # ==========================================================================
     function Set-ImapCachedModeWindow {
-        $paths = @(
-            "HKCU:\Software\Microsoft\Office\16.0\Outlook\Cached Mode",
-            "HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode"
-        )
         try {
-            foreach ($path in $paths) {
-                if (-not (Test-Path $path)) { $null = New-Item -Path $path -Force }
-                Set-ItemProperty -Path $path -Name "SyncWindowSetting" -Value 6 -Type DWord -Force
-                Set-ItemProperty -Path $path -Name "SyncWindowSettingDays" -Value 0 -Type DWord -Force
+            foreach ($path in @(
+                "HKCU:\Software\Microsoft\Office\16.0\Outlook\Cached Mode",
+                "HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode"
+            )) {
+                Set-RegistryValue -Path $path -Name "SyncWindowSetting" -Value 6
+                Set-RegistryValue -Path $path -Name "SyncWindowSettingDays" -Value 0
             }
             Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.imapCacheSetTo6Months')
             Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.imapCacheRestartOutlook')
@@ -242,24 +184,24 @@
     # MAIN FLOW
     # ==========================================================================
     $needsReboot = $false
+    $outlook = $null
+    $namespace = $null
+    $stores = $null
     try {
         Write-StyledMessage -Type 'Info' -Text ("🔧 " + (Get-SourceTextLoc 'toolText.startingOutlookRepair'))
         # Close Outlook before touching its data files.
         Stop-ToolkitProcesses -ProcessNames @('outlook')
 
         Write-StyledMessage -Type 'Info' -Text ("🧹 " + (Get-SourceTextLoc 'toolText.outlookCacheCleanup'))
-        $cleanedCount = 0
-        foreach ($cache in @(
-            "$env:LOCALAPPDATA\Microsoft\Outlook",
-            "$env:LOCALAPPDATA\Microsoft\Office\16.0\Lync\Lync.cache"
-        )) {
-            if (Remove-ItemSafely -Path $cache -Recurse) { $cleanedCount++ }
-        }
+        # Pulizia NON distruttiva: solo cache rigenerabili. La cartella
+        # %LOCALAPPDATA%\Microsoft\Outlook contiene gli .ost: cancellarla
+        # forzerebbe un resync completo (in conflitto con la finestra IMAP 6 mesi).
+        $cleanedCount = Clear-OfficeCache
         if ($cleanedCount -gt 0) { Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.0DeletedCaches' -Args @($cleanedCount)) }
 
         # 1. Locate SCANPST.EXE. If not found, Outlook Classic may not be installed.
         Write-StyledMessage -Type 'Info' -Text ("[1/5] " + (Get-SourceTextLoc 'toolText.searchingScanpst'))
-        $scanPstPath = Get-ScanPstPath
+        $scanPstPath = Get-OfficeExecutablePath -RelativePath 'Microsoft Office\root\Office16\SCANPST.EXE'
         if ($null -eq $scanPstPath) {
             Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.scanpstNotFoundOutlookClassicMaybeNotInstalled')
         }
@@ -267,7 +209,7 @@
             Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.scanpstFound0' -Args @($scanPstPath))
         }
 
-        # 2. Connect to Outlook via COM.
+        # 2. Connect to Outlook via COM (istanza creata ex novo: Outlook e appena chiuso).
         Write-StyledMessage -Type 'Info' -Text ("[2/5] " + (Get-SourceTextLoc 'toolText.connectingToOutlookCom'))
         $outlook = Connect-Outlook
         if ($null -eq $outlook) {
@@ -277,25 +219,21 @@
 
         # 3. Retrieve the MAPI namespace.
         Write-StyledMessage -Type 'Info' -Text ("[3/5] " + (Get-SourceTextLoc 'toolText.retrievingMapiNamespace'))
-        $namespace = $null
         try {
             $namespace = $outlook.GetNamespace('MAPI')
             Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.mapiNamespaceRetrieved')
         }
         catch {
             Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.cannotRetrieveMapiNamespace0' -Args @($($_.Exception.Message)))
-            Release-ComObject -ComObject $outlook
             return
         }
 
-        # 4-5. Iterate configured stores and apply the differentiated repair.
+        # 4-5. Iterate configured stores: cloud -> pulizia immediata;
+        #      locali -> raccolta path (SCANPST solo dopo la chiusura di Outlook).
         Write-StyledMessage -Type 'Info' -Text ("[4-5/5] " + (Get-SourceTextLoc 'toolText.scanningConfiguredStores'))
-        $stores = $null
         try { $stores = $namespace.Stores }
         catch {
             Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.cannotAccessStoresCollection0' -Args @($($_.Exception.Message)))
-            Release-ComObject -ComObject $namespace
-            Release-ComObject -ComObject $outlook
             return
         }
         $storeCount = 0
@@ -304,6 +242,7 @@
 
         # Track whether any IMAP account is present, to optimize its cached mode.
         $hasImap = $false
+        $localPstArchives = @()
 
         for ($i = 1; $i -le $storeCount; $i++) {
             $store = $null
@@ -312,17 +251,20 @@
                 Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.cannotAccessStore0Skipping' -Args @($i))
                 continue
             }
+            $storeName = 'Unknown'
+            try { $storeName = $store.DisplayName } catch { }
             $storeType = -1
             try { $storeType = $store.ExchangeStoreType } catch { }
-            Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.store01ExchangeStoreType2' -Args @($i, $store.DisplayName, $storeType))
+            Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.store01ExchangeStoreType2' -Args @($i, $storeName, $storeType))
 
             if ($storeType -eq $olStoreImap) { $hasImap = $true }
 
             if ($storeType -in @($olStoreExchange, $olStoreImap, $olStoreExchangeOther)) {
-                Repair-CloudAccount -Store $store -Namespace $namespace
+                Repair-CloudAccount -Store $store -StoreName $storeName
             }
             else {
-                Repair-Pop3PstAccount -Store $store -ScanPstPath $scanPstPath
+                $pstPath = Get-LocalPstPath -Store $store -StoreName $storeName
+                if ($pstPath) { $localPstArchives += [pscustomobject]@{ StoreName = $storeName; PstPath = $pstPath } }
             }
             Release-ComObject -ComObject $store
         }
@@ -333,10 +275,24 @@
             Set-ImapCachedModeWindow
         }
 
-        # Release COM objects and finalize.
+        # Chiudi Outlook PRIMA di toccare i .pst con SCANPST, poi rilascia i COM.
         Write-StyledMessage -Type 'Info' -Text ("[5/5] " + (Get-SourceTextLoc 'toolText.releasingComObjects'))
-        Release-ComObject -ComObject $namespace
-        Release-ComObject -ComObject $outlook
+        try { $outlook.Quit() } catch { }
+        Release-ComObjects -ComObjects @($stores, $namespace, $outlook)
+        $stores = $null; $namespace = $null; $outlook = $null
+
+        # SCANPST sui soli path raccolti, con Outlook definitivamente chiuso.
+        if ($localPstArchives.Count -gt 0) {
+            if (-not $scanPstPath) {
+                # SCANPST.EXE not found: Outlook Classic may not be installed.
+                Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.scanpstNotFoundOutlookClassicMaybeNotInstalled')
+            }
+            else {
+                foreach ($archive in $localPstArchives) {
+                    Invoke-ScanPstRepair -StoreName $archive.StoreName -PstPath $archive.PstPath -ScanPstPath $scanPstPath
+                }
+            }
+        }
 
         Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.outlookRepairCompleted')
         $needsReboot = $true
@@ -345,6 +301,9 @@
         Write-ToolkitError -Record $_ -ToolName 'OutlookRepair' -Message (Get-SourceTextLoc 'toolText.criticalErrorRepairingOutlook')
     }
     finally {
+        # Rilascio garantito anche sui percorsi di return anticipato/errore
+        # (singola GC finale: Release-ComObjects raggruppa e non duplica).
+        Release-ComObjects -ComObjects @($stores, $namespace, $outlook)
         Write-StyledMessage -Type 'Success' -Text ("🎯 " + (Get-SourceTextLoc 'toolText.outlookRepairFinished'))
         Write-ToolkitLog -Level INFO -Message (Get-SourceTextLoc 'toolText.outlookRepairSessionEnded')
     }
