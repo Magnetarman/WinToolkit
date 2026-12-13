@@ -187,6 +187,18 @@ Modules may define internal helper functions (`function Get-GpuManufacturer`, et
 
 Framework functions (UI, logging, configuration) are defined in `wintoolkit-modules/` and are available to all modules at runtime.
 
+Shared helpers that must not be duplicated inside individual tools:
+
+- `wintoolkit-modules/60-Module.Processes.ps1` — process handling and COM release
+  (`Stop-ToolkitProcesses`, `Release-ComObject`, `Release-ComObjects`, `Remove-ItemSafely`, `Invoke-ToolkitReboot`).
+- `wintoolkit-modules/85-Module.Office.ps1` — single source of truth for the Office tools
+  (`Stop-OfficeProcesses`, `Get-OfficeExecutablePath`, `Clear-OfficeCache`,
+  `Set-OfficePostConfig [-Deep]`, `Connect-Outlook`). Tools call these helpers instead of
+  redefining local copies; `Set-OfficePostConfig` default (minimal) preserves the former
+  Install/Repair behaviour, while `-Deep` preserves the former extended module-level set.
+- `wintoolkit-modules/50-Module.Environment.ps1` — `Set-RegistryValue` for registry writes
+  (no hand-rolled `Test-Path`/`New-Item`/`Set-ItemProperty` blocks in tools).
+
 ---
 
 ## CI/CD Pipeline
