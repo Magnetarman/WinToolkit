@@ -21,6 +21,40 @@ function Stop-ToolkitProcesses {
 }
 
 
+function Release-ComObject {
+    <#
+    .SYNOPSIS
+        Rilascia in modo pulito un singolo oggetto COM per evitare processi zombie.
+    #>
+    param([object]$ComObject)
+    if ($null -eq $ComObject) { return }
+    try {
+        while ([System.Runtime.InteropServices.Marshal]::ReleaseComObject($ComObject) -gt 0) { }
+    }
+    catch { }
+    try {
+        [System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($ComObject) 2>$null
+    }
+    catch { }
+}
+
+
+function Release-ComObjects {
+    <#
+    .SYNOPSIS
+        Rilascia in sequenza più oggetti COM ed esegue una sola raccolta GC finale.
+        Da preferire a Release-ComObject in loop (es. enumerazione item Outlook):
+        la GC per-elemento rende la pulizia di migliaia di COM lentissima.
+    #>
+    param([object[]]$ComObjects)
+    foreach ($comObject in $ComObjects) {
+        if ($null -ne $comObject) { Release-ComObject -ComObject $comObject }
+    }
+    [System.GC]::Collect()
+    [System.GC]::WaitForPendingFinalizers()
+}
+
+
 function Invoke-ExternalCommandWithLog {
     <#
     .SYNOPSIS
