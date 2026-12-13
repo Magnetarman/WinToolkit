@@ -45,13 +45,17 @@ function Release-ComObjects {
         Rilascia in sequenza più oggetti COM ed esegue una sola raccolta GC finale.
         Da preferire a Release-ComObject in loop (es. enumerazione item Outlook):
         la GC per-elemento rende la pulizia di migliaia di COM lentissima.
+        -SkipGC: salta la raccolta GC (utile dentro loop lunghi; rilanciare
+        Release-ComObjects senza -SkipGC alla fine del chiamante).
     #>
-    param([object[]]$ComObjects)
+    param([object[]]$ComObjects, [switch]$SkipGC)
     foreach ($comObject in $ComObjects) {
         if ($null -ne $comObject) { Release-ComObject -ComObject $comObject }
     }
-    [System.GC]::Collect()
-    [System.GC]::WaitForPendingFinalizers()
+    if (-not $SkipGC) {
+        [System.GC]::Collect()
+        [System.GC]::WaitForPendingFinalizers()
+    }
 }
 
 
