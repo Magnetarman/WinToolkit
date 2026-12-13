@@ -80,10 +80,12 @@ function Invoke-OfficeDownloadFile([string]$Url, [string]$OutputPath, [string]$D
 function Set-OfficePostConfig {
     <#
         Post-configurazione privacy/telemetria applicata dopo installazione e riparazione.
-        -Deep (default): set completo (privacy, telemetria, feedback, grafica, UI) e
-                         disabilitazione delle scheduled task di telemetria Office.
-        Senza -Deep: subset minimo applicato dai tool Install/Repair
-                     (sendtelemetry + privacy + ShownOptIn).
+        Senza -Deep (default, usato da Install-Office e Repair-Office): subset minimo
+                     (sendtelemetry + privacy + ShownOptIn), identico alle vecchie copie
+                     nidificate nei tool.
+        -Deep: set completo (privacy, telemetria, feedback, grafica, UI) e
+                     disabilitazione delle scheduled task di telemetria Office.
+                     Preserva la vecchia funzione globale del modulo 85.
         NOTA: le chiavi i18n usate sono quelle gia presenti nei file di lingua
         (uiText.* per la variante Deep, toolText.* per la variante base).
     #>
