@@ -775,6 +775,28 @@ function Stop-ToolkitProcesses {
     }
     Start-Sleep -Seconds 2
 }
+function Release-ComObject {
+    param([object]$ComObject)
+    if ($null -eq $ComObject) { return }
+    try {
+        while ([System.Runtime.InteropServices.Marshal]::ReleaseComObject($ComObject) -gt 0) { }
+    }
+    catch { }
+    try {
+        [System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($ComObject) 2>$null
+    }
+    catch { }
+}
+function Release-ComObjects {
+    param([object[]]$ComObjects, [switch]$SkipGC)
+    foreach ($comObject in $ComObjects) {
+        if ($null -ne $comObject) { Release-ComObject -ComObject $comObject }
+    }
+    if (-not $SkipGC) {
+        [System.GC]::Collect()
+        [System.GC]::WaitForPendingFinalizers()
+    }
+}
 function Invoke-ExternalCommandWithLog {
     [CmdletBinding()]
     param(
@@ -1788,49 +1810,102 @@ function Invoke-OfficeSilentRemoval {
     return Remove-ItemSafely -Path $Path -Recurse:$Recurse
 }
 function Stop-OfficeProcesses {
-    $processes = @('winword', 'excel', 'powerpnt', 'outlook', 'onenote', 'msaccess', 'visio', 'lync')
-    $closed = 0
-    Write-StyledMessage -Type 'Info' -Text ("📋 " + (Get-SourceTextLoc 'uiText.closingOfficeProcesses'))
-    foreach ($processName in $processes) {
-        $running = Get-Process -Name $processName -ErrorAction SilentlyContinue
-        if ($running) {
-            try { $running | Stop-Process -Force -ErrorAction Stop; $closed++ }
-            catch { Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'uiText.unableToClose0' -Args @($processName)) }
+    Stop-ToolkitProcesses -ProcessNames @('winword', 'excel', 'powerpnt', 'outlook', 'onenote', 'msaccess', 'visio', 'lync')
+}
+function Get-OfficeExecutablePath {
+    param(
+        [Parameter(Mandatory = $true)][string]$RelativePath
+    )
+    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+        if ([string]::IsNullOrWhiteSpace($base)) { continue }
+        $candidatePath = Join-Path $base $RelativePath
+        try {
+            if (Test-Path -LiteralPath $candidatePath -PathType Leaf -ErrorAction Stop) {
+                return $candidatePath
+            }
         }
+        catch { }
     }
-    if ($closed -gt 0) { Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'uiText.0OfficeProcessesClosed' -Args @($closed)) }
+    return $null
+}
+function Clear-OfficeCache {
+    param(
+        [string[]]$Paths = @(
+            "$env:LOCALAPPDATA\Microsoft\Office\16.0\Lync\Lync.cache",
+            "$env:LOCALAPPDATA\Microsoft\Office\16.0\OfficeFileCache"
+        )
+    )
+    $cleanedCount = 0
+    foreach ($cachePath in $Paths) {
+        if (Remove-ItemSafely -Path $cachePath -Recurse) { $cleanedCount++ }
+    }
+    return $cleanedCount
 }
 function Invoke-OfficeDownloadFile([string]$Url, [string]$OutputPath, [string]$Description) {
     return Invoke-ToolkitDownload -Uri $Url -OutputPath $OutputPath -Description $Description
 }
 function Set-OfficePostConfig {
-    Write-StyledMessage -Type 'Info' -Text ("⚙️ " + (Get-SourceTextLoc 'uiText.deepOptimizationOfMicrosoftOffice'))
-    $registrySettings = @(
-        @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common"; Name = "sendtelemetry"; Value = 0 },
-        @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common"; Name = "sendtelemetry"; Value = 0 },
-        @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy"; Name = "disconnectedstate"; Value = 1 },
-        @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy"; Name = "usercontentdisabled"; Value = 1 },
-        @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy"; Name = "downloadcontentdisabled"; Value = 1 },
-        @{ Path = "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\General"; Name = "ShownOptIn"; Value = 1 },
-        @{ Path = "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\Feedback"; Name = "Enabled"; Value = 0 },
-        @{ Path = "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\Graphics"; Name = "DisableAnimations"; Value = 1 },
-        @{ Path = "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\Graphics"; Name = "DisableHardwareAcceleration"; Value = 1 },
-        @{ Path = "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\General"; Name = "DisableBootToStartScreen"; Value = 1 },
-        @{ Path = "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\LinkedIn"; Name = "ShowLinkedInIntegration"; Value = 0 }
-    )
-    foreach ($reg in $registrySettings) {
-        if (-not (Test-Path $reg.Path)) { $null = New-Item -Path $reg.Path -Force }
-        Set-ItemProperty -Path $reg.Path -Name $reg.Name -Value $reg.Value -Type 'DWord' -Force
+    param([switch]$Deep)
+    if ($Deep) {
+        Write-StyledMessage -Type 'Info' -Text ("⚙️ " + (Get-SourceTextLoc 'uiText.deepOptimizationOfMicrosoftOffice'))
+        $registrySettings = @(
+            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common"; Name = "sendtelemetry"; Value = 0 },
+            @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common"; Name = "sendtelemetry"; Value = 0 },
+            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy"; Name = "disconnectedstate"; Value = 1 },
+            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy"; Name = "usercontentdisabled"; Value = 1 },
+            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy"; Name = "downloadcontentdisabled"; Value = 1 },
+            @{ Path = "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\General"; Name = "ShownOptIn"; Value = 1 },
+            @{ Path = "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\Feedback"; Name = "Enabled"; Value = 0 },
+            @{ Path = "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\Graphics"; Name = "DisableAnimations"; Value = 1 },
+            @{ Path = "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\Graphics"; Name = "DisableHardwareAcceleration"; Value = 1 },
+            @{ Path = "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\General"; Name = "DisableBootToStartScreen"; Value = 1 },
+            @{ Path = "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\LinkedIn"; Name = "ShowLinkedInIntegration"; Value = 0 }
+        )
+        foreach ($reg in $registrySettings) {
+            Set-RegistryValue -Path $reg.Path -Name $reg.Name -Value $reg.Value
+        }
+        $tasksToDisable = @(
+            "OfficeTelemetryAgentLogon", "OfficeTelemetryAgentFallback",
+            "OfficeBackgroundTaskHandlerRegistration", "OfficeBackgroundTaskHandlerLogon",
+            "OfficeFeatureUpdates", "OfficeFeatureUpdatesLogon"
+        )
+        foreach ($tName in $tasksToDisable) {
+            Get-ScheduledTask | Where-Object { $_.TaskName -eq $tName } | Disable-ScheduledTask -ErrorAction SilentlyContinue
+        }
+        Write-StyledMessage -Type 'Success' -Text ((Get-SourceTextLoc 'uiText.officeOptimizedTelemetryPrivacyAndScheduledTasksRemoved'))
     }
-    $tasksToDisable = @(
-        "OfficeTelemetryAgentLogon", "OfficeTelemetryAgentFallback",
-        "OfficeBackgroundTaskHandlerRegistration", "OfficeBackgroundTaskHandlerLogon",
-        "OfficeFeatureUpdates", "OfficeFeatureUpdatesLogon"
-    )
-    foreach ($tName in $tasksToDisable) {
-        Get-ScheduledTask | Where-Object { $_.TaskName -eq $tName } | Disable-ScheduledTask -ErrorAction SilentlyContinue
+    else {
+        Write-StyledMessage -Type 'Info' -Text ("⚙️ " + (Get-SourceTextLoc 'toolText.officePostRepairSetup'))
+        foreach ($reg in @(
+            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common";          Name = "sendtelemetry";           Value = 0 },
+            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "disconnectedstate";       Value = 1 },
+            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "usercontentdisabled";     Value = 1 },
+            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "downloadcontentdisabled"; Value = 1 },
+            @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common";          Name = "sendtelemetry";           Value = 0 }
+        )) { Set-RegistryValue -Path $reg.Path -Name $reg.Name -Value $reg.Value }
+        Set-RegistryValue -Path "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\General" -Name "ShownOptIn" -Value 1
+        Write-StyledMessage -Type 'Success' -Text ((Get-SourceTextLoc 'toolText.telemetryAndPrivacyOfficeDisabled'))
     }
-    Write-StyledMessage -Type 'Success' -Text ((Get-SourceTextLoc 'uiText.officeOptimizedTelemetryPrivacyAndScheduledTasksRemoved'))
+}
+function Connect-Outlook {
+    try {
+        $outlook = [Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application')
+        Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.outlookAlreadyRunningAttached')
+        return $outlook
+    }
+    catch {
+        Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.outlookNotRunningStartingCom')
+    }
+    try {
+        $outlook = New-Object -ComObject Outlook.Application
+        $null = $outlook.GetNamespace('MAPI')
+        Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.outlookComInstanceCreated')
+        return $outlook
+    }
+    catch {
+        Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.cannotCreateOutlookCom0' -Args @($($_.Exception.Message)))
+        return $null
+    }
 }
 function VcardAnalizer {
     [CmdletBinding()]
@@ -4380,18 +4455,6 @@ function Install-Office {
     )
     Start-ToolkitSession -ToolName "OfficeInstall" -SubTitle (Get-SourceTextLoc 'script.Install-Office')
     $tempDir = $AppConfig.Paths.OfficeTemp
-    function Set-OfficePostConfig {
-        Write-StyledMessage -Type 'Info' -Text ("⚙️ " + (Get-SourceTextLoc 'toolText.officePostInstallationConfiguration'))
-        foreach ($reg in @(
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common";          Name = "sendtelemetry";         Value = 0 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "disconnectedstate";     Value = 1 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "usercontentdisabled";   Value = 1 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "downloadcontentdisabled"; Value = 1 },
-            @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common";          Name = "sendtelemetry";         Value = 0 }
-        )) { Set-RegistryValue -Path $reg.Path -Name $reg.Name -Value $reg.Value }
-        Set-RegistryValue -Path "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\General" -Name "ShownOptIn" -Value 1
-        Write-StyledMessage -Type 'Success' -Text ((Get-SourceTextLoc 'toolText.telemetryAndPrivacyOfficeDisabled'))
-    }
     try {
         Write-StyledMessage -Type 'Info' -Text ("🏢 " + (Get-SourceTextLoc 'toolText.startingOfficeBasicInstallation'))
         if (-not (Test-Path $tempDir)) {
@@ -4441,35 +4504,15 @@ function Repair-Office {
         [switch]$SuppressIndividualReboot
     )
     Start-ToolkitSession -ToolName "OfficeRepair" -SubTitle (Get-SourceTextLoc 'script.Repair-Office')
-    function Set-OfficePostConfig {
-        Write-StyledMessage -Type 'Info' -Text ("⚙️ " + (Get-SourceTextLoc 'toolText.officePostRepairSetup'))
-        foreach ($reg in @(
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common";          Name = "sendtelemetry";           Value = 0 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "disconnectedstate";       Value = 1 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "usercontentdisabled";     Value = 1 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "downloadcontentdisabled"; Value = 1 },
-            @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common";          Name = "sendtelemetry";           Value = 0 }
-        )) { Set-RegistryValue -Path $reg.Path -Name $reg.Name -Value $reg.Value }
-        Set-RegistryValue -Path "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\General" -Name "ShownOptIn" -Value 1
-        Write-StyledMessage -Type 'Success' -Text ((Get-SourceTextLoc 'toolText.telemetryAndPrivacyOfficeDisabled'))
-    }
     $needsReboot = $false
     try {
         Write-StyledMessage -Type 'Info' -Text ("🔧 " + (Get-SourceTextLoc 'toolText.startingOfficeRepair'))
-        Stop-ToolkitProcesses -ProcessNames @('winword', 'excel', 'powerpnt', 'outlook', 'onenote', 'msaccess', 'visio', 'lync')
+        Stop-OfficeProcesses
         Write-StyledMessage -Type 'Info' -Text ("🧹 " + (Get-SourceTextLoc 'toolText.officeCacheCleaner'))
-        $cleanedCount = 0
-        foreach ($cache in @(
-            "$env:LOCALAPPDATA\Microsoft\Office\16.0\Lync\Lync.cache",
-            "$env:LOCALAPPDATA\Microsoft\Office\16.0\OfficeFileCache"
-        )) {
-            if (Remove-ItemSafely -Path $cache -Recurse) { $cleanedCount++ }
-        }
+        $cleanedCount = Clear-OfficeCache
         if ($cleanedCount -gt 0) { Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.0DeletedCaches' -Args @($cleanedCount)) }
-        $officeClient64 = "${env:ProgramFiles}\Common Files\microsoft shared\ClickToRun\OfficeClickToRun.exe"
-        $officeClient32 = "${env:ProgramFiles(x86)}\Common Files\microsoft shared\ClickToRun\OfficeClickToRun.exe"
-        $officeClient = if (Test-Path $officeClient64) { $officeClient64 } else { $officeClient32 }
-        if (-not (Test-Path $officeClient)) {
+        $officeClient = Get-OfficeExecutablePath -RelativePath 'Common Files\microsoft shared\ClickToRun\OfficeClickToRun.exe'
+        if (-not $officeClient) {
             Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.officeclicktorunExeNotFoundOfficeMayNotBeInstalled')
             return
         }
@@ -4526,87 +4569,32 @@ function OutlookRepair {
     $olStoreExchange = 1
     $olStoreImap = 2
     $olStoreExchangeOther = 3
-    $scanPstCandidatePaths = @(
-        "${env:ProgramFiles}\Microsoft Office\root\Office16\SCANPST.EXE",
-        "${env:ProgramFiles(x86)}\Microsoft Office\root\Office16\SCANPST.EXE"
-    )
-    function Release-ComObject {
-        param([object]$ComObject)
-        if ($null -eq $ComObject) { return }
-        try {
-            while ([System.Runtime.Interopservices.Marshal]::ReleaseComObject($ComObject) -gt 0) { }
-        }
-        catch { }
-        [System.Runtime.Interopservices.Marshal]::FinalReleaseComObject($ComObject) 2>$null
-        [System.GC]::Collect()
-        [System.GC]::WaitForPendingFinalizers()
-    }
-    function Get-ScanPstPath {
-        foreach ($candidatePath in $scanPstCandidatePaths) {
-            try {
-                if (Test-Path -LiteralPath $candidatePath -PathType Leaf -ErrorAction Stop) {
-                    return $candidatePath
-                }
-            }
-            catch { }
-        }
-        return $null
-    }
-    function Connect-Outlook {
-        try {
-            $outlook = [Runtime.Interopservices.Marshal]::GetActiveObject('Outlook.Application')
-            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.outlookAlreadyRunningAttached')
-            return $outlook
-        }
-        catch {
-            Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.outlookNotRunningStartingCom')
-        }
-        try {
-            $outlook = New-Object -ComObject Outlook.Application
-            $null = $outlook.GetNamespace('MAPI')
-            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.outlookComInstanceCreated')
-            return $outlook
-        }
-        catch {
-            Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.cannotCreateOutlookCom0' -Args @($($_.Exception.Message)))
-            return $null
-        }
-    }
     function Repair-CloudAccount {
         param(
             [Parameter(Mandatory = $true)][object]$Store,
-            [Parameter(Mandatory = $true)][object]$Namespace
+            [Parameter(Mandatory = $true)][string]$StoreName
         )
-        $storeName = 'Unknown'
-        try { $storeName = $Store.DisplayName } catch { }
+        $deletedFolder = $null
+        $items = $null
         try {
-            Write-StyledMessage -Type 'Info' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.cloudAccountCleaningDeletedItems')"
-            $deletedFolder = $null
-            try { $deletedFolder = $Namespace.GetDefaultFolder($olFolderDeletedItems) }
+            Write-StyledMessage -Type 'Info' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.cloudAccountCleaningDeletedItems')"
+            try { $deletedFolder = $Store.GetDefaultFolder($olFolderDeletedItems) }
             catch {
-                Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.cannotAccessDeletedItems0' -Args @($($_.Exception.Message)))"
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.cannotAccessDeletedItems0' -Args @($($_.Exception.Message)))"
                 return
             }
             if ($null -eq $deletedFolder) {
-                Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.deletedItemsFolderUnavailable')"
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.deletedItemsFolderUnavailable')"
                 return
             }
-            $items = $null
-            try { $items = $deletedFolder.Items }
-            catch {
-                Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.cannotEnumerateDeletedItems0' -Args @($($_.Exception.Message)))"
-                Release-ComObject -ComObject $deletedFolder
-                return
-            }
+            $items = $deletedFolder.Items
             $itemCount = 0
             try { $itemCount = $items.Count } catch { $itemCount = 0 }
             if ($itemCount -eq 0) {
-                Write-StyledMessage -Type 'Success' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.deletedItemsAlreadyEmpty')"
-                Release-ComObject -ComObject $items
-                Release-ComObject -ComObject $deletedFolder
+                Write-StyledMessage -Type 'Success' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.deletedItemsAlreadyEmpty')"
                 return
             }
-            Write-StyledMessage -Type 'Info' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.found0ItemsToRemove' -Args @($itemCount))"
+            Write-StyledMessage -Type 'Info' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.found0ItemsToRemove' -Args @($itemCount))"
             for ($i = $itemCount; $i -ge 1; $i--) {
                 $item = $null
                 try {
@@ -4614,82 +4602,82 @@ function OutlookRepair {
                     $item.Delete()
                 }
                 catch {
-                    Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.cannotDeleteItem01' -Args @($i, $($_.Exception.Message)))"
+                    Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.cannotDeleteItem01' -Args @($i, $($_.Exception.Message)))"
                 }
                 finally {
                     if ($null -ne $item) { Release-ComObject -ComObject $item }
                 }
             }
-            Write-StyledMessage -Type 'Success' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.deletedItemsCleanupComplete')"
+            Write-StyledMessage -Type 'Success' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.deletedItemsCleanupComplete')"
         }
         catch {
-            Write-StyledMessage -Type 'Error' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.criticalErrorCloudCleanup0' -Args @($($_.Exception.Message)))"
+            Write-StyledMessage -Type 'Error' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.criticalErrorCloudCleanup0' -Args @($($_.Exception.Message)))"
         }
         finally {
-            if ($null -ne $items) { Release-ComObject -ComObject $items }
-            if ($null -ne $deletedFolder) { Release-ComObject -ComObject $deletedFolder }
+            Release-ComObjects -ComObjects @($items, $deletedFolder) -SkipGC
         }
     }
-    function Repair-Pop3PstAccount {
+    function Get-LocalPstPath {
         param(
             [Parameter(Mandatory = $true)][object]$Store,
-            [string]$ScanPstPath
+            [Parameter(Mandatory = $true)][string]$StoreName
         )
-        $storeName = 'Unknown'
-        try { $storeName = $Store.DisplayName } catch { }
         try {
-            Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.localArchiveConservativeApproach')"
+            Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.localArchiveConservativeApproach')"
             $pstPath = $null
             try { $pstPath = $Store.FilePath }
             catch {
-                Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.cannotGetPstPath')"
-                return
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.cannotGetPstPath')"
+                return $null
             }
             if ([string]::IsNullOrWhiteSpace($pstPath)) {
-                Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.emptyPstPathSkipping')"
-                return
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.emptyPstPathSkipping')"
+                return $null
             }
             if (-not (Test-Path -LiteralPath $pstPath -PathType Leaf -ErrorAction SilentlyContinue)) {
-                Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.pstFileNotFound0' -Args @($pstPath))"
-                return
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.pstFileNotFound0' -Args @($pstPath))"
+                return $null
             }
             if (-not $pstPath.EndsWith('.pst', [System.StringComparison]::OrdinalIgnoreCase)) {
-                Write-StyledMessage -Type 'Warning' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.nonPstExtensionSkipping0' -Args @($pstPath))"
-                return
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.nonPstExtensionSkipping0' -Args @($pstPath))"
+                return $null
             }
-            Write-StyledMessage -Type 'Info' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.pstFileFound0' -Args @($pstPath))"
-            if (-not $ScanPstPath) {
-                Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.scanpstNotFoundOutlookClassicMaybeNotInstalled')
-                return
-            }
-            Write-StyledMessage -Type 'Info' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.startingScanpstFor0' -Args @($pstPath))"
-            Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.scanpstGuiManualStartRequired')
-            $arguments = "-file `"$pstPath`""
-            try {
-                $process = Start-Process -FilePath $ScanPstPath -ArgumentList $arguments -PassThru -ErrorAction Stop
-                Write-StyledMessage -Type 'Success' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.scanpstStarted0' -Args @($process.Id))"
-                if (-not $NoWaitForScanPst) {
-                    Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.waitForRepairToFinish')
-                }
-            }
-            catch {
-                Write-StyledMessage -Type 'Error' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.cannotStartScanpst0' -Args @($($_.Exception.Message)))"
+            Write-StyledMessage -Type 'Info' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.pstFileFound0' -Args @($pstPath))"
+            return $pstPath
+        }
+        catch {
+            Write-StyledMessage -Type 'Error' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.errorManagingPst0' -Args @($($_.Exception.Message)))"
+            return $null
+        }
+    }
+    function Invoke-ScanPstRepair {
+        param(
+            [Parameter(Mandatory = $true)][string]$StoreName,
+            [Parameter(Mandatory = $true)][string]$PstPath,
+            [Parameter(Mandatory = $true)][string]$ScanPstPath
+        )
+        Write-StyledMessage -Type 'Info' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.startingScanpstFor0' -Args @($PstPath))"
+        Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.scanpstGuiManualStartRequired')
+        try {
+            $process = Start-Process -FilePath $ScanPstPath -ArgumentList "-file `"$PstPath`"" -PassThru -ErrorAction Stop
+            Write-StyledMessage -Type 'Success' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.scanpstStarted0' -Args @($process.Id))"
+            if (-not $NoWaitForScanPst) {
+                Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.waitForRepairToFinish')
+                $process.WaitForExit()
             }
         }
         catch {
-            Write-StyledMessage -Type 'Error' -Text "[$storeName] $(Get-SourceTextLoc 'toolText.errorManagingPst0' -Args @($($_.Exception.Message)))"
+            Write-StyledMessage -Type 'Error' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.cannotStartScanpst0' -Args @($($_.Exception.Message)))"
         }
     }
     function Set-ImapCachedModeWindow {
-        $paths = @(
-            "HKCU:\Software\Microsoft\Office\16.0\Outlook\Cached Mode",
-            "HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode"
-        )
         try {
-            foreach ($path in $paths) {
-                if (-not (Test-Path $path)) { $null = New-Item -Path $path -Force }
-                Set-ItemProperty -Path $path -Name "SyncWindowSetting" -Value 6 -Type DWord -Force
-                Set-ItemProperty -Path $path -Name "SyncWindowSettingDays" -Value 0 -Type DWord -Force
+            foreach ($path in @(
+                "HKCU:\Software\Microsoft\Office\16.0\Outlook\Cached Mode",
+                "HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode"
+            )) {
+                Set-RegistryValue -Path $path -Name "SyncWindowSetting" -Value 6
+                Set-RegistryValue -Path $path -Name "SyncWindowSettingDays" -Value 0
             }
             Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.imapCacheSetTo6Months')
             Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.imapCacheRestartOutlook')
@@ -4699,20 +4687,17 @@ function OutlookRepair {
         }
     }
     $needsReboot = $false
+    $outlook = $null
+    $namespace = $null
+    $stores = $null
     try {
         Write-StyledMessage -Type 'Info' -Text ("🔧 " + (Get-SourceTextLoc 'toolText.startingOutlookRepair'))
         Stop-ToolkitProcesses -ProcessNames @('outlook')
         Write-StyledMessage -Type 'Info' -Text ("🧹 " + (Get-SourceTextLoc 'toolText.outlookCacheCleanup'))
-        $cleanedCount = 0
-        foreach ($cache in @(
-            "$env:LOCALAPPDATA\Microsoft\Outlook",
-            "$env:LOCALAPPDATA\Microsoft\Office\16.0\Lync\Lync.cache"
-        )) {
-            if (Remove-ItemSafely -Path $cache -Recurse) { $cleanedCount++ }
-        }
+        $cleanedCount = Clear-OfficeCache
         if ($cleanedCount -gt 0) { Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.0DeletedCaches' -Args @($cleanedCount)) }
         Write-StyledMessage -Type 'Info' -Text ("[1/5] " + (Get-SourceTextLoc 'toolText.searchingScanpst'))
-        $scanPstPath = Get-ScanPstPath
+        $scanPstPath = Get-OfficeExecutablePath -RelativePath 'Microsoft Office\root\Office16\SCANPST.EXE'
         if ($null -eq $scanPstPath) {
             Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.scanpstNotFoundOutlookClassicMaybeNotInstalled')
         }
@@ -4726,29 +4711,25 @@ function OutlookRepair {
             return
         }
         Write-StyledMessage -Type 'Info' -Text ("[3/5] " + (Get-SourceTextLoc 'toolText.retrievingMapiNamespace'))
-        $namespace = $null
         try {
             $namespace = $outlook.GetNamespace('MAPI')
             Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.mapiNamespaceRetrieved')
         }
         catch {
             Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.cannotRetrieveMapiNamespace0' -Args @($($_.Exception.Message)))
-            Release-ComObject -ComObject $outlook
             return
         }
         Write-StyledMessage -Type 'Info' -Text ("[4-5/5] " + (Get-SourceTextLoc 'toolText.scanningConfiguredStores'))
-        $stores = $null
         try { $stores = $namespace.Stores }
         catch {
             Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.cannotAccessStoresCollection0' -Args @($($_.Exception.Message)))
-            Release-ComObject -ComObject $namespace
-            Release-ComObject -ComObject $outlook
             return
         }
         $storeCount = 0
         try { $storeCount = $stores.Count } catch { $storeCount = 0 }
         Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.configuredStoresInProfile0' -Args @($storeCount))
         $hasImap = $false
+        $localPstArchives = @()
         for ($i = 1; $i -le $storeCount; $i++) {
             $store = $null
             try { $store = $stores.Item($i) }
@@ -4756,15 +4737,18 @@ function OutlookRepair {
                 Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.cannotAccessStore0Skipping' -Args @($i))
                 continue
             }
+            $storeName = 'Unknown'
+            try { $storeName = $store.DisplayName } catch { }
             $storeType = -1
             try { $storeType = $store.ExchangeStoreType } catch { }
-            Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.store01ExchangeStoreType2' -Args @($i, $store.DisplayName, $storeType))
+            Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.store01ExchangeStoreType2' -Args @($i, $storeName, $storeType))
             if ($storeType -eq $olStoreImap) { $hasImap = $true }
             if ($storeType -in @($olStoreExchange, $olStoreImap, $olStoreExchangeOther)) {
-                Repair-CloudAccount -Store $store -Namespace $namespace
+                Repair-CloudAccount -Store $store -StoreName $storeName
             }
             else {
-                Repair-Pop3PstAccount -Store $store -ScanPstPath $scanPstPath
+                $pstPath = Get-LocalPstPath -Store $store -StoreName $storeName
+                if ($pstPath) { $localPstArchives += [pscustomobject]@{ StoreName = $storeName; PstPath = $pstPath } }
             }
             Release-ComObject -ComObject $store
         }
@@ -4773,8 +4757,19 @@ function OutlookRepair {
             Set-ImapCachedModeWindow
         }
         Write-StyledMessage -Type 'Info' -Text ("[5/5] " + (Get-SourceTextLoc 'toolText.releasingComObjects'))
-        Release-ComObject -ComObject $namespace
-        Release-ComObject -ComObject $outlook
+        try { $outlook.Quit() } catch { }
+        Release-ComObjects -ComObjects @($stores, $namespace, $outlook)
+        $stores = $null; $namespace = $null; $outlook = $null
+        if ($localPstArchives.Count -gt 0) {
+            if (-not $scanPstPath) {
+                Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.scanpstNotFoundOutlookClassicMaybeNotInstalled')
+            }
+            else {
+                foreach ($archive in $localPstArchives) {
+                    Invoke-ScanPstRepair -StoreName $archive.StoreName -PstPath $archive.PstPath -ScanPstPath $scanPstPath
+                }
+            }
+        }
         Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.outlookRepairCompleted')
         $needsReboot = $true
     }
@@ -4782,6 +4777,7 @@ function OutlookRepair {
         Write-ToolkitError -Record $_ -ToolName 'OutlookRepair' -Message (Get-SourceTextLoc 'toolText.criticalErrorRepairingOutlook')
     }
     finally {
+        Release-ComObjects -ComObjects @($stores, $namespace, $outlook)
         Write-StyledMessage -Type 'Success' -Text ("🎯 " + (Get-SourceTextLoc 'toolText.outlookRepairFinished'))
         Write-ToolkitLog -Level INFO -Message (Get-SourceTextLoc 'toolText.outlookRepairSessionEnded')
     }
@@ -5028,7 +5024,7 @@ function Uninstall-Office {
     $needsReboot = $false
     try {
         Write-StyledMessage -Type 'Warning' -Text ("🗑️ " + (Get-SourceTextLoc 'toolText.startingCompleteMicrosoftOfficeRemoval'))
-        Stop-ToolkitProcesses -ProcessNames @('winword', 'excel', 'powerpnt', 'outlook', 'onenote', 'msaccess', 'visio', 'lync')
+        Stop-OfficeProcesses
         Write-StyledMessage -Type 'Info' -Text ("🔍 " + (Get-SourceTextLoc 'toolText.windowsVersionDetection'))
         $windowsVersion = Get-WindowsVersion
         Write-StyledMessage -Type 'Info' -Text ("🎯 " + (Get-SourceTextLoc 'toolText.versionDetected0' -Args @($windowsVersion)))
