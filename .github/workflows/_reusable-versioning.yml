@@ -60,7 +60,7 @@ jobs:
           git add -A .github/
 
       - name: Commit version bump
-        uses: stefanzweifel/git-auto-commit-action@d0b01107b5db882071f96de5dd4b54961ea93f4c # v7
+        uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
         with:
           commit_message: ${{ inputs.commit-message }}
           file_pattern: ${{ inputs.sync-github && 'wintoolkit-modules/00-Skeleton.Header.ps1 start-modules/00-Skeleton.Header.ps1 .github/' || 'wintoolkit-modules/00-Skeleton.Header.ps1' }}
