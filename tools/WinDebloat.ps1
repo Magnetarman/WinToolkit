@@ -68,8 +68,7 @@ function Install-RequiredApps {
         @{ Id = 'voidtools.Everything'; Name = 'voidtools Everything' },
         @{ Id = 'Microsoft.PowerToys'; Name = 'Microsoft PowerToys' },
         @{ Id = '9N2DRHJ970D9'; Name = 'EverythingPowerToys Plugin' },
-        @{ Id = 'nilesoft.shell'; Name = 'Nilesoft Shell' },
-        @{ Id = 'MartiCliment.UniGetUI'; Name = 'Winget UI (UniGetUI)' }
+        @{ Id = 'nilesoft.shell'; Name = 'Nilesoft Shell' }
     )
     $wingetAvailable = [bool](Get-WinGetExecutable)
     $allOk = $true
