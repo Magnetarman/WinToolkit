@@ -1583,47 +1583,6 @@ function Test-VCRedistInstalled {
     }
     return -not ($results -contains $false)
 }
-function Install-GitPackage {
-    Write-StyledMessage -Type Info -Text (Get-SourceTextLoc 'uiText.verifyGitInstallation')
-    Update-EnvironmentPath
-    if (Get-Command git -ErrorAction SilentlyContinue) {
-        Write-StyledMessage -Type Success -Text (Get-SourceTextLoc 'uiText.gitAlreadyInstalled')
-        return New-StepResult -Success $true -Message 'Git is already installed.'
-    }
-    Write-StyledMessage -Type Info -Text (Get-SourceTextLoc 'uiText.gitInstallation')
-    if (Get-Command winget -ErrorAction SilentlyContinue) {
-        $result = Invoke-WingetInstall -Id 'Git.Git'
-        if ($result.Accepted) {
-            Update-EnvironmentPath
-            if (Wait-Until -Condition { Test-CommandExists -Name git } -TimeoutSeconds 15 -IntervalMs 1000) {
-                Write-StyledMessage -Type Success -Text (Get-SourceTextLoc 'uiText.gitInstalledViaWinget')
-                return New-StepResult -Success $true -Changed $true -Message 'Git installed via WinGet.'
-            }
-        }
-    }
-    try {
-        Write-StyledMessage -Type Info -Text (Get-SourceTextLoc 'uiText.fallbackDownloadGitFromGitHub')
-        Write-StyledMessage -Type Info -Text (Get-SourceTextLoc 'uiText.runningGitInstaller')
-        $assetPattern = Get-ArchitectureSpecificValue -X64 '64-bit\.exe$' -X86 '32-bit\.exe$' -ARM64 'arm64\.exe$'
-        $installResult = Install-FromGitHubRelease -ReleaseApiUrl $script:AppConfig.URLs.GitRelease `
-            -AssetPattern $assetPattern -ExecutablePath '{INSTALLER}' `
-            -InstallerArguments @('/SILENT', '/NORESTART', '/CLOSEAPPLICATIONS')
-        if ($installResult.Success) {
-            Update-EnvironmentPath
-            Write-StyledMessage -Type Success -Text (Get-SourceTextLoc 'uiText.gitInstalledSuccessfully')
-            return New-StepResult -Success $true -Changed $true -Message 'Git installed from the official GitHub release.'
-        }
-        Write-StyledMessage -Type Error -Text (Get-SourceTextLoc 'uiText.installationFailedCode0' -Args @($installResult.ExitCode))
-        if ($installResult.PSObject.Properties.Name -contains 'Error' -and $installResult.Error) {
-            Write-ToolkitLog -Level 'ERROR' -Message "Git installer fallback error: $($installResult.Error)"
-        }
-        return New-StepResult -Success $false -Message "The Git installer returned exit code $($installResult.ExitCode)."
-    }
-    catch {
-        Write-StyledMessage -Type Error -Text (Get-SourceTextLoc 'uiText.gitInstallationError0' -Args @($_.Exception.Message))
-        return New-StepResult -Success $false -Message $_.Exception.Message
-    }
-}
 function Install-PowerShellCore {
     Write-StyledMessage -Type Info -Text (Get-SourceTextLoc 'uiText.checkingPowershell7')
     $pwshExe = Join-Path $PSHOME 'pwsh.exe'
