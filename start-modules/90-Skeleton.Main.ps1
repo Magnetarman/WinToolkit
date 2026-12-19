@@ -83,14 +83,9 @@ function Invoke-WinToolkitSetup {
             New-SetupStep -Name 'Blocco connessione a consumo' -Run { Set-NetworkMeteredBlock }
             New-SetupStep -Name 'Impostazioni Windows Update' -Run { Set-WindowsUpdateSettings }
             New-SetupStep -Name 'Riavvio servizio WU' -Run { Restart-WindowsUpdateService }
-            New-SetupStep -Name 'Install-RequiredApps' -Run { Install-RequiredApps }
-            New-SetupStep -Name 'Deploy-CustomAssets' -Run { Deploy-CustomAssets }
             New-SetupStep -Name 'Windows Terminal' -Run { Install-WindowsTerminalApp }
             New-SetupStep -Name 'Default terminal' -Run { Set-WindowsTerminalAsDefault } `
                 -When { Test-WindowsTerminalInstalled }
-            New-SetupStep -Name 'Set-ExplorerPersonalization' -Run { Set-ExplorerPersonalization }
-            New-SetupStep -Name 'Invoke-AdvancedTweaks' -Run { Invoke-AdvancedTweaks }
-            New-SetupStep -Name 'Restart-ExplorerSafe' -Run { Restart-ExplorerSafe }
             New-SetupStep -Name 'PowerShell environment' -Run { Install-PspEnvironment }
             New-SetupStep -Name 'User scope alignment' -Run { Sync-UserScopeWithInstalledTools } `
                 -When { (Get-ToolkitOriginalUserContext).AccountSwitched }
