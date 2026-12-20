@@ -420,7 +420,13 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.0Status1Starting2' = '{0} - Status: {1} | Starting: {2}.'
         'toolText.0Unable123' = '{0} Unable {1} {2} - {3}.'
         'toolText.0V1' = '{0} v{1}'
+        'toolText.advancedSystemTweaksApplied' = 'Advanced system tweaks applied.'
+        'toolText.advancedTweaksApplied' = 'Advanced tweaks applied.'
         'toolText.alertsGenerated0' = 'Generate alert: {0}.'
+        'toolText.appInstalled' = '{0} installed.'
+        'toolText.appInstalling' = 'Installing {0}...'
+        'toolText.applyingFileExplorerPersonalizations' = 'Applying File Explorer personalizations...'
+        'toolText.appNotInstalled' = '{0} not installed (exit {1}).'
         'toolText.archiveMoveError0' = 'Archive move error: {0}'
         'toolText.archiveSavedToDesktop' = 'Archive saved to desktop.'
         'toolText.attemptedVia0' = 'Attempted via: {0}.'
@@ -468,6 +474,8 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.compressingLogsSomeFilesInUseMayBeIgnored' = 'Compressing logs. Some files in use may be ignored.'
         'toolText.compressionCompleted0MbReduction1' = 'Complete compression: {0} MB (Reduction: {1}%).'
         'toolText.computer0' = 'Computer: {0}'
+        'toolText.copilotComponentsRemoved' = 'Copilot components removed.'
+        'toolText.copilotShortcutsRemoved' = 'Copilot shortcuts removed.'
         'toolText.couldNotEnumerateRegistryProfileList0' = 'Could not enumerate registry ProfileList: {0}.'
         'toolText.createBackupAndLogDirectories' = 'Create backup and log directories.'
         'toolText.criteriaRemoved' = 'Criteria removed.'
@@ -479,6 +487,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.criticalErrorRepairingOffice0' = 'Critical error repairing Office: {0}'
         'toolText.criticalErrorWhileRemovingOffice0' = 'Critical error while removing Office: {0}'
         'toolText.currentUserProtected0' = 'Current user protected: {0}'
+        'toolText.customAssetDeploymentCompleted' = 'Custom asset deployment completed.'
         'toolText.dduExtractedToDesktop' = 'DDU extracted to Desktop.'
         'toolText.dduExtractionError0' = 'DDU extraction error: {0}.'
         'toolText.debloatOperationsCompleted' = 'Debloat operations completed.'
@@ -486,6 +495,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.decryptionStartedCompletedSuccessfully' = 'Decryption started/completed successfully.'
         'toolText.deletingLocalPolicies' = 'Deleting local policies.'
         'toolText.deletionOfWindowsUpdateComponents' = 'Deletion of Windows Update components.'
+        'toolText.deployingCustomAssets' = 'Deploying custom configuration assets...'
         'toolText.detailsOfErrorsAndWarnings' = 'Details of Errors and Warnings:'
         'toolText.detectingGpuConfiguration' = 'Detecting GPU configuration...'
         'toolText.directories01' = 'Directories ({0}/{1})'
@@ -519,7 +529,15 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.environmentInitializationError0' = 'Environment initialization error: {0}'
         'toolText.error' = 'Error!'
         'toolText.errorAlsoDuringOnlineRepair0' = 'Error also during online repair: {0}.'
+        'toolText.errorApplyingExplorerRegistryKeys' = 'Error applying registry keys (Explorer): {0}.'
         'toolText.errorCopyingFiles0' = 'Error copying files: {0}.'
+        'toolText.errorDeployingNilesoftShellConfig' = 'Error deploying Nilesoft Shell configuration: {0}.'
+        'toolText.errorDeployingOhMyPoshTheme' = 'Error deploying Oh My Posh theme: {0}.'
+        'toolText.errorDeployingPowerShellProfile' = 'Error deploying PowerShell profile: {0}.'
+        'toolText.errorDeployingPowerToysConfigs' = 'Error deploying PowerToys configurations: {0}.'
+        'toolText.errorDeployingTerminalSettings' = 'Error deploying Terminal settings: {0}.'
+        'toolText.errorDisablingCopilot' = 'Error disabling Copilot: {0}.'
+        'toolText.errorDuringAdvancedTweaks' = 'Error during advanced tweaks: {0}.'
         'toolText.errorDuringDirectxInstallation0' = 'Error during DirectX installation: {0}'
         'toolText.errorDuringDriverInstallation0' = 'Error during driver installation: {0}'
         'toolText.errorDuringEnergyPlanActivation0' = 'Error during energy plan activation: {0}.'
@@ -537,6 +555,9 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.errorInstallingUnigetUi0' = 'Error installing UniGet UI: {0}.'
         'toolText.errorInVideodriverreinstall' = 'Error in VideoDriverReinstall'
         'toolText.errorOptimizing01' = 'Error optimizing {0}: {1}.'
+        'toolText.errorRemovingCopilotShortcuts' = 'Error removing Copilot shortcuts: {0}.'
+        'toolText.errorRemovingTeamsFree' = 'Error removing Teams Free: {0}.'
+        'toolText.errorRestartingExplorer' = 'Error restarting Explorer.exe: {0}.'
         'toolText.errorRestartingService0' = 'Error restarting service: {0}'
         'toolText.errorRunningGetHelp0SwitchingToAlternativeMethod' = 'Error running Get Help: {0}. Switching to alternative method.'
         'toolText.errorSchedulingChkdskForDeepRepair' = 'Error scheduling chkdsk for deep repair.'
@@ -547,6 +568,10 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.excludedProfile01' = 'Excluded profile: {0} ({1}).'
         'toolText.excludedProfileBecauseSidMatchesCurrentUser0' = 'Excluded profile because SID matches current user: {0} ({1}).'
         'toolText.existingPlanFound' = 'Existing plan found.'
+        'toolText.explorerNotActiveAfterRestart' = 'Explorer.exe is not active after restart.'
+        'toolText.explorerRestartAttemptedUncertain' = 'Explorer.exe restart attempted, uncertain state.'
+        'toolText.explorerRestarted' = 'Explorer.exe restarted.'
+        'toolText.explorerRestartedSuccessfully' = 'Explorer.exe restarted successfully.'
         'toolText.exportCompleted0Driver1Mb' = 'Complete export: {0} driver ({1} MB).'
         'toolText.extra.01Completed' = '{0} / {1} completed'
         'toolText.extra.0NotCompletedAbortedDueToTimeout' = '{0} NOT completed (aborted due to Timeout).'
@@ -675,6 +700,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.failedToExportSfcCbsLogFileInUse' = 'Failed to export SFC CBS log (file in use).'
         'toolText.failedToNormalizeRegisteredProfileLocalpath0' = 'Failed to normalize registered profile LocalPath: {0}'
         'toolText.failedToRemoveRegistryEntryForSid01' = 'Failed to remove registry entry for SID: {0} - {1}.'
+        'toolText.fileExplorerPersonalizationsApplied' = 'File Explorer personalizations applied.'
         'toolText.finalArchive0' = 'Final archive: {0}'
         'toolText.finalCheckOfTheStatusOfTheServices' = 'Final check of the status of the services.'
         'toolText.finalCleaning' = 'Final cleaning.'
@@ -728,9 +754,11 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.microsoftStoreReinstalledVia0' = 'Microsoft Store reinstalled via {0}.'
         'toolText.microsoftStoreRestoredViaEmergencyMethod' = 'Microsoft Store restored via emergency method.'
         'toolText.microsoftStoreSuccessfullyRestored' = 'Microsoft Store successfully restored.'
+        'toolText.microsoftTeamsRemoved' = 'Microsoft Teams (Free) removed.'
         'toolText.movingArchiveToDesktop' = 'Moving archive to desktop.'
         'toolText.netframeworkEnabled' = 'NetFramework enabled.'
         'toolText.netframeworkFeatureEnabled0' = 'Enable NetFramework feature: {0}.'
+        'toolText.nilesoftShellConfigDeployed' = 'Nilesoft Shell configuration deployed.'
         'toolText.noFilesToCompressInBackupDirectory' = 'No files to compress in backup directory.'
         'toolText.noKnownStableDriversFoundIUseAutodetectFallback' = 'No known stable drivers found. I use autodetect fallback.'
         'toolText.noLogFilesCopiedCheckPermissionsAndThatTheFilesExist' = 'No log files copied. Check permissions and that the files exist.'
@@ -754,6 +782,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.officeRepairFinished' = 'Office Repair finished.'
         'toolText.officeResidueCleaning' = 'Office residue cleaning.'
         'toolText.officeUninstallFinished' = 'Office Uninstall finished.'
+        'toolText.ohMyPoshThemeDeployed' = 'Oh My Posh theme deployed.'
         'toolText.operationCompleted' = 'Operation completed.'
         'toolText.operationsCompletedSuccessfully0' = 'Complete operations successfully: {0}.'
         'toolText.packetVerificationError01' = 'Package verification error {0}: {1}'
@@ -764,6 +793,8 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.planCreated' = 'Plan created.'
         'toolText.planCreationError' = 'Plan creation error.'
         'toolText.policyUpdate' = 'Policy update.'
+        'toolText.powerShellProfileDeployed' = 'PowerShell profile deployed.'
+        'toolText.powerToysConfigsDeployed' = 'PowerToys configurations deployed.'
         'toolText.preparingArchiveCompression' = 'Preparing archive compression.'
         'toolText.preparingToDownloadTheNecessaryTools' = 'Preparing to download the necessary tools...'
         'toolText.pressAnyKeyToContinue' = 'Press any key to continue.'
@@ -793,6 +824,8 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.removingPreviousBackups' = 'Removing previous backups.'
         'toolText.repairCompletedSuccessfully' = 'Repair completed successfully!'
         'toolText.repairOfficeSessionEnded' = 'Repair-Office session ended.'
+        'toolText.requiredAppInstallation' = 'Starting required app installation...'
+        'toolText.requiredAppInstallationCompleted' = 'Required app installation completed.'
         'toolText.resetWaasmedicsvcSettings' = 'Reset WaaSMedicSvc settings.'
         'toolText.resetWindowsLocalPolicies' = 'Reset Windows local policies.'
         'toolText.resetWindowsUpdateRegistrySettings' = 'Reset Windows Update registry settings.'
@@ -807,6 +840,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.residualFoldersSelectedForAutomaticRemoval0' = 'Residual folders selected for automatic removal: {0}'
         'toolText.resourceCleanupAndWindebloatSessionShutdown' = 'Resource cleanup and WinDebloat session shutdown.'
         'toolText.resourceCleanupCompleted' = 'Resource cleanup completed.'
+        'toolText.restartingExplorer' = 'Reliably restarting Explorer.exe...'
         'toolText.restartMicrosoftStoreServices' = 'Restart Microsoft Store services.'
         'toolText.restartNotRequired' = 'Restart not required.'
         'toolText.restartRecommendedBeforePerformingRepairs' = 'Restart recommended before performing repairs.'
@@ -816,6 +850,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.restoringWindowsUpdateRegistryKeys' = 'Restoring Windows Update registry keys.'
         'toolText.reverted0BakDllTo1Dll' = 'Reverted {0}_BAK.dll to {1}.dll.'
         'toolText.ruleExecution' = 'Rule execution'
+        'toolText.runningAdvancedTweaks' = 'Running advanced system tweaks (Copilot, IPv4, classic menu)...'
         'toolText.runtimesCompleted' = 'Runtimes completed.'
         'toolText.safeModeConfigurationError0' = 'Safe Mode configuration error: {0}.'
         'toolText.safeModeConfiguredForNextBoot' = 'Safe mode configured for next boot.'
@@ -861,6 +896,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.taskEnabled0' = 'Task enabled: {0}.'
         'toolText.telemetryAndPrivacyOfficeDisabled' = 'Telemetry and Privacy Office disabled.'
         'toolText.temporaryEnvironmentCleaning' = 'Temporary environment cleaning.'
+        'toolText.terminalSettingsDeployedFor' = 'Terminal settings deployed for {0}.'
         'toolText.theLogsFolder0WasNotFoundUnableToExport' = 'The logs folder ''{0}'' was not found. Unable to export.'
         'toolText.theSystemRequiresARebootToApplyAllChanges' = 'The system requires a reboot to apply all changes.'
         'toolText.thisOperationMayTakeAFewMinutes' = 'This operation may take a few minutes.'
@@ -870,6 +906,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.unableToCheckBitlockerStatus0' = 'Unable to check BitLocker status: {0}'
         'toolText.unableToCompletelyDelete0FileInUse' = 'Unable to completely delete {0} - file in use.'
         'toolText.unableToDetectWindowsVersion0' = 'Unable to detect Windows version: {0}'
+        'toolText.unableToDisableWSearch' = 'Unable to disable WSearch: {0}.'
         'toolText.unableToDownloadAmdInstallerAnnulment' = 'Unable to download AMD installer. Cancelling.'
         'toolText.unableToDownloadDduAnnulment' = 'Unable to download DDU. Cancelling.'
         'toolText.unableToDownloadNvcleanstallAnnulment' = 'Unable to download NVCleanstall. Cancelling.'
@@ -915,6 +952,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.winDeleteUserProfilesSessionEnded' = 'WinDeleteUserProfiles session ended.'
         'toolText.windowsBuiltInDriversAreNotExported' = 'Windows built-in drivers are not exported.'
         'toolText.windowsLocalPoliciesRestored' = 'Windows local policies restored.'
+        'toolText.windowsSearchDisabled' = 'Windows Search disabled.'
         'toolText.windowsUpdateAutomaticRestartEnabled' = 'Windows Update automatic restart enabled.'
         'toolText.windowsUpdateClientResetNotCompletedPossibleTimeout' = 'Windows Update client reset not completed (possible timeout).'
         'toolText.windowsUpdateClientResetSuccessfully' = 'Windows Update client reset successfully.'
@@ -927,6 +965,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.windowsVersionDetection' = 'Windows version detection.'
         'toolText.winexportlogSessionEnded' = 'WinExportLog session ended.'
         'toolText.wingetAvailable' = 'Winget available.'
+        'toolText.winGetNotAvailableSkipping' = 'WinGet not available, skipping {0}.'
         'toolText.wingetNotAvailableStartingAutomaticRecovery' = 'Winget not available. Starting automatic recovery...'
         'toolText.wingetNotAvailableUnigetUiRequiresWinget' = 'Winget not available. UniGet UI requires Winget.'
         'toolText.wingetRestoredAndOperational' = 'Winget restored and operational.'
@@ -1716,7 +1755,13 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.0Status1Starting2' = '{0} - Stato: {1} | Avvio: {2}.'
         'toolText.0Unable123' = '{0} Impossibile {1} {2} - {3}.'
         'toolText.0V1' = '{0} v{1}'
+        'toolText.advancedSystemTweaksApplied' = 'Tweak avanzati di sistema applicati.'
+        'toolText.advancedTweaksApplied' = 'Tweak avanzati applicati.'
         'toolText.alertsGenerated0' = 'Avvisi generati: {0}.'
+        'toolText.appInstalled' = '{0} installato.'
+        'toolText.appInstalling' = 'Installazione di {0}...'
+        'toolText.applyingFileExplorerPersonalizations' = 'Applicazione personalizzazioni File Explorer...'
+        'toolText.appNotInstalled' = '{0} non installato (uscita {1}).'
         'toolText.archiveMoveError0' = 'Errore spostamento archivio: {0}'
         'toolText.archiveSavedToDesktop' = 'Archivio salvato sul desktop.'
         'toolText.attemptedVia0' = 'Tentativo tramite: {0}.'
@@ -1764,6 +1809,8 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.compressingLogsSomeFilesInUseMayBeIgnored' = 'Compressione dei log in corso. Potrebbe essere ignorato qualche file in uso.'
         'toolText.compressionCompleted0MbReduction1' = 'Compressione completata: {0} MB (Riduzione: {1}%).'
         'toolText.computer0' = 'Computer: {0}'
+        'toolText.copilotComponentsRemoved' = 'Componenti Copilot rimossi.'
+        'toolText.copilotShortcutsRemoved' = 'Collegamenti Copilot rimossi.'
         'toolText.couldNotEnumerateRegistryProfileList0' = 'Impossibile enumerare il ProfileList del registro: {0}.'
         'toolText.createBackupAndLogDirectories' = 'Directory backup e log create.'
         'toolText.criteriaRemoved' = 'Criteri eliminati.'
@@ -1775,6 +1822,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.criticalErrorRepairingOffice0' = 'Errore critico durante riparazione Office: {0}'
         'toolText.criticalErrorWhileRemovingOffice0' = 'Errore critico durante rimozione Office: {0}'
         'toolText.currentUserProtected0' = 'Utente corrente protetto: {0}'
+        'toolText.customAssetDeploymentCompleted' = 'Deploy asset personalizzati completato.'
         'toolText.dduExtractedToDesktop' = 'DDU estratto sul Desktop.'
         'toolText.dduExtractionError0' = 'Errore estrazione DDU: {0}.'
         'toolText.debloatOperationsCompleted' = 'Operazioni di debloat completate.'
@@ -1782,6 +1830,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.decryptionStartedCompletedSuccessfully' = 'Decrittazione avviata/completata con successo.'
         'toolText.deletingLocalPolicies' = 'Eliminazione criteri locali.'
         'toolText.deletionOfWindowsUpdateComponents' = 'Eliminazione componenti Windows Update.'
+        'toolText.deployingCustomAssets' = 'Deploy asset di configurazione personalizzati...'
         'toolText.detailsOfErrorsAndWarnings' = 'Dettaglio Errori e Warning:'
         'toolText.detectingGpuConfiguration' = 'Rilevamento configurazione GPU in corso...'
         'toolText.directories01' = 'Directory ({0}/{1})'
@@ -1815,7 +1864,15 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.environmentInitializationError0' = 'Errore inizializzazione ambiente: {0}'
         'toolText.error' = 'Errore!'
         'toolText.errorAlsoDuringOnlineRepair0' = 'Errore anche durante riparazione online: {0}.'
+        'toolText.errorApplyingExplorerRegistryKeys' = 'Errore durante l''''applicazione delle chiavi di registro (Explorer): {0}.'
         'toolText.errorCopyingFiles0' = 'Errore durante la copia dei file: {0}.'
+        'toolText.errorDeployingNilesoftShellConfig' = 'Errore deploy configurazione Nilesoft Shell: {0}.'
+        'toolText.errorDeployingOhMyPoshTheme' = 'Errore deploy tema Oh My Posh: {0}.'
+        'toolText.errorDeployingPowerShellProfile' = 'Errore deploy profilo PowerShell: {0}.'
+        'toolText.errorDeployingPowerToysConfigs' = 'Errore deploy configurazioni PowerToys: {0}.'
+        'toolText.errorDeployingTerminalSettings' = 'Errore deploy impostazioni Terminal: {0}.'
+        'toolText.errorDisablingCopilot' = 'Errore disabilitazione Copilot: {0}.'
+        'toolText.errorDuringAdvancedTweaks' = 'Errore durante i tweak avanzati: {0}.'
         'toolText.errorDuringDirectxInstallation0' = 'Errore durante installazione DirectX: {0}'
         'toolText.errorDuringDriverInstallation0' = 'Errore durante installazione driver: {0}'
         'toolText.errorDuringEnergyPlanActivation0' = 'Errore durante attivazione piano energetico: {0}.'
@@ -1833,6 +1890,9 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.errorInstallingUnigetUi0' = 'Errore durante installazione UniGet UI: {0}.'
         'toolText.errorInVideodriverreinstall' = 'Errore in VideoDriverReinstall'
         'toolText.errorOptimizing01' = 'Errore durante l''ottimizzazione di {0}: {1}.'
+        'toolText.errorRemovingCopilotShortcuts' = 'Errore rimozione collegamenti Copilot: {0}.'
+        'toolText.errorRemovingTeamsFree' = 'Errore rimozione Teams Free: {0}.'
+        'toolText.errorRestartingExplorer' = 'Errore riavvio Explorer.exe: {0}.'
         'toolText.errorRestartingService0' = 'Errore durante riavvio servizio: {0}'
         'toolText.errorRunningGetHelp0SwitchingToAlternativeMethod' = 'Errore durante esecuzione Get Help: {0}. Passaggio a metodo alternativo.'
         'toolText.errorSchedulingChkdskForDeepRepair' = 'Errore durante la schedulazione di chkdsk per la riparazione profonda.'
@@ -1843,6 +1903,10 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.excludedProfile01' = 'Profilo escluso: {0} ({1}).'
         'toolText.excludedProfileBecauseSidMatchesCurrentUser0' = 'Profilo escluso perché il SID corrisponde all''utente corrente: {0} ({1}).'
         'toolText.existingPlanFound' = 'Piano esistente trovato.'
+        'toolText.explorerNotActiveAfterRestart' = 'Explorer.exe non risulta attivo dopo il riavvio.'
+        'toolText.explorerRestartAttemptedUncertain' = 'Explorer.exe riavvio tentato, stato incerto.'
+        'toolText.explorerRestarted' = 'Explorer.exe riavviato.'
+        'toolText.explorerRestartedSuccessfully' = 'Explorer.exe riavviato correttamente.'
         'toolText.exportCompleted0Driver1Mb' = 'Esportazione completata: {0} driver ({1} MB).'
         'toolText.extra.01Completed' = '{0} / {1} completati'
         'toolText.extra.0NotCompletedAbortedDueToTimeout' = '{0} NON completato (interrotto per Timeout).'
@@ -1971,6 +2035,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.failedToExportSfcCbsLogFileInUse' = 'Impossibile esportare il log CBS di SFC (file in uso).'
         'toolText.failedToNormalizeRegisteredProfileLocalpath0' = 'Impossibile normalizzare LocalPath profilo registrato: {0}'
         'toolText.failedToRemoveRegistryEntryForSid01' = 'Impossibile rimuovere la voce del registro per SID: {0} - {1}.'
+        'toolText.fileExplorerPersonalizationsApplied' = 'Personalizzazioni File Explorer applicate.'
         'toolText.finalArchive0' = 'Archivio finale: {0}'
         'toolText.finalCheckOfTheStatusOfTheServices' = 'Verifica finale dello stato dei servizi.'
         'toolText.finalCleaning' = 'Pulizia finale.'
@@ -2024,9 +2089,11 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.microsoftStoreReinstalledVia0' = 'Microsoft Store reinstallato tramite {0}.'
         'toolText.microsoftStoreRestoredViaEmergencyMethod' = 'Microsoft Store ripristinato tramite metodo di emergenza.'
         'toolText.microsoftStoreSuccessfullyRestored' = 'Microsoft Store ripristinato correttamente.'
+        'toolText.microsoftTeamsRemoved' = 'Microsoft Teams (Free) rimosso.'
         'toolText.movingArchiveToDesktop' = 'Spostamento archivio su desktop.'
         'toolText.netframeworkEnabled' = 'NetFramework abilitato.'
         'toolText.netframeworkFeatureEnabled0' = 'Feature NetFramework abilitata: {0}.'
+        'toolText.nilesoftShellConfigDeployed' = 'Configurazione Nilesoft Shell deployata.'
         'toolText.noFilesToCompressInBackupDirectory' = 'Nessun file da comprimere nella directory backup.'
         'toolText.noKnownStableDriversFoundIUseAutodetectFallback' = 'Nessun driver stabile conosciuto trovato. Uso fallback autodetect.'
         'toolText.noLogFilesCopiedCheckPermissionsAndThatTheFilesExist' = 'Nessun file log copiato. Verifica i permessi e che i file esistano.'
@@ -2050,6 +2117,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.officeRepairFinished' = 'Office Repair terminato.'
         'toolText.officeResidueCleaning' = 'Pulizia residui Office.'
         'toolText.officeUninstallFinished' = 'Office Uninstall terminato.'
+        'toolText.ohMyPoshThemeDeployed' = 'Tema Oh My Posh deployato.'
         'toolText.operationCompleted' = 'Operazione completata.'
         'toolText.operationsCompletedSuccessfully0' = 'Operazioni completate con successo: {0}.'
         'toolText.packetVerificationError01' = 'Errore verifica pacchetto {0}: {1}'
@@ -2060,6 +2128,8 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.planCreated' = 'Piano creato.'
         'toolText.planCreationError' = 'Errore creazione piano.'
         'toolText.policyUpdate' = 'Aggiornamento criteri.'
+        'toolText.powerShellProfileDeployed' = 'Profilo PowerShell deployato.'
+        'toolText.powerToysConfigsDeployed' = 'Configurazioni PowerToys deployate.'
         'toolText.preparingArchiveCompression' = 'Preparazione compressione archivio.'
         'toolText.preparingToDownloadTheNecessaryTools' = 'Preparazione download strumenti necessari...'
         'toolText.pressAnyKeyToContinue' = 'Premi un tasto per continuare.'
@@ -2089,6 +2159,8 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.removingPreviousBackups' = 'Rimozione backup precedenti.'
         'toolText.repairCompletedSuccessfully' = 'Riparazione completata con successo!'
         'toolText.repairOfficeSessionEnded' = 'Repair-Office sessione terminata.'
+        'toolText.requiredAppInstallation' = 'Avvio installazione applicazioni richieste...'
+        'toolText.requiredAppInstallationCompleted' = 'Installazione applicazioni richieste completata.'
         'toolText.resetWaasmedicsvcSettings' = 'Ripristino impostazioni WaaSMedicSvc.'
         'toolText.resetWindowsLocalPolicies' = 'Ripristino criteri locali Windows.'
         'toolText.resetWindowsUpdateRegistrySettings' = 'Ripristino impostazioni registro Windows Update.'
@@ -2103,6 +2175,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.residualFoldersSelectedForAutomaticRemoval0' = 'Cartelle residue selezionate per la rimozione automatica: {0}'
         'toolText.resourceCleanupAndWindebloatSessionShutdown' = 'Pulizia risorse e chiusura sessione WinDebloat.'
         'toolText.resourceCleanupCompleted' = 'Pulizia risorse completata.'
+        'toolText.restartingExplorer' = 'Riavvio affidabile di Explorer.exe...'
         'toolText.restartMicrosoftStoreServices' = 'Restart servizi Microsoft Store.'
         'toolText.restartNotRequired' = 'Riavvio non necessario.'
         'toolText.restartRecommendedBeforePerformingRepairs' = 'Consigliato riavviare prima di eseguire le riparazioni.'
@@ -2112,6 +2185,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.restoringWindowsUpdateRegistryKeys' = 'Ripristino chiavi di registro Windows Update.'
         'toolText.reverted0BakDllTo1Dll' = 'Ripristinato {0}_BAK.dll a {1}.dll.'
         'toolText.ruleExecution' = 'Esecuzione regole'
+        'toolText.runningAdvancedTweaks' = 'Esecuzione tweak avanzati di sistema (Copilot, IPv4, Menu Classico)...'
         'toolText.runtimesCompleted' = 'Runtime completati.'
         'toolText.safeModeConfigurationError0' = 'Errore configurazione Safe Mode: {0}.'
         'toolText.safeModeConfiguredForNextBoot' = 'Modalità provvisoria configurata per il prossimo avvio.'
@@ -2157,6 +2231,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.taskEnabled0' = 'Task abilitato: {0}.'
         'toolText.telemetryAndPrivacyOfficeDisabled' = 'Telemetria e Privacy Office disabilitate.'
         'toolText.temporaryEnvironmentCleaning' = 'Pulizia ambiente temporaneo.'
+        'toolText.terminalSettingsDeployedFor' = 'Impostazioni Terminal deployate per {0}.'
         'toolText.theLogsFolder0WasNotFoundUnableToExport' = 'La cartella dei log ''{0}'' non è stata trovata. Impossibile esportare.'
         'toolText.theSystemRequiresARebootToApplyAllChanges' = 'Il sistema necessita di un riavvio per applicare tutte le modifiche.'
         'toolText.thisOperationMayTakeAFewMinutes' = 'Questa operazione può richiedere alcuni minuti.'
@@ -2166,6 +2241,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.unableToCheckBitlockerStatus0' = 'Impossibile verificare lo stato BitLocker: {0}'
         'toolText.unableToCompletelyDelete0FileInUse' = 'Impossibile eliminare completamente {0} - file in uso.'
         'toolText.unableToDetectWindowsVersion0' = 'Impossibile rilevare versione Windows: {0}'
+        'toolText.unableToDisableWSearch' = 'Impossibile disabilitare WSearch: {0}.'
         'toolText.unableToDownloadAmdInstallerAnnulment' = 'Impossibile scaricare installer AMD. Annullamento.'
         'toolText.unableToDownloadDduAnnulment' = 'Impossibile scaricare DDU. Annullamento.'
         'toolText.unableToDownloadNvcleanstallAnnulment' = 'Impossibile scaricare NVCleanstall. Annullamento.'
@@ -2211,6 +2287,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.winDeleteUserProfilesSessionEnded' = 'WinDeleteUserProfiles sessione terminata.'
         'toolText.windowsBuiltInDriversAreNotExported' = 'I driver integrati di Windows non vengono esportati.'
         'toolText.windowsLocalPoliciesRestored' = 'Criteri locali Windows ripristinati.'
+        'toolText.windowsSearchDisabled' = 'Windows Search disabilitato.'
         'toolText.windowsUpdateAutomaticRestartEnabled' = 'Riavvio automatico Windows Update abilitato.'
         'toolText.windowsUpdateClientResetNotCompletedPossibleTimeout' = 'Reset client Windows Update non completato (possibile timeout).'
         'toolText.windowsUpdateClientResetSuccessfully' = 'Client Windows Update reimpostato correttamente.'
@@ -2223,6 +2300,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.windowsVersionDetection' = 'Rilevamento versione Windows.'
         'toolText.winexportlogSessionEnded' = 'WinExportLog sessione terminata.'
         'toolText.wingetAvailable' = 'Winget disponibile.'
+        'toolText.winGetNotAvailableSkipping' = 'WinGet non disponibile, salto {0}.'
         'toolText.wingetNotAvailableStartingAutomaticRecovery' = 'Winget non disponibile. Avvio ripristino automatico...'
         'toolText.wingetNotAvailableUnigetUiRequiresWinget' = 'Winget non disponibile. UniGet UI richiede Winget.'
         'toolText.wingetRestoredAndOperational' = 'Winget ripristinato e operativo.'
@@ -5680,7 +5758,7 @@ function WinDebloat {
         }
     }
     function Install-RequiredApps {
-        Write-StyledMessage -Type 'Info' -Text "🚀 Starting required app installation..."
+        Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.requiredAppInstallation')
         $apps = @(
             @{ Id = 'voidtools.Everything'; Name = 'voidtools Everything' },
             @{ Id = 'Microsoft.PowerToys'; Name = 'Microsoft PowerToys' },
@@ -5691,23 +5769,23 @@ function WinDebloat {
         $allOk = $true
         foreach ($app in $apps) {
             if (-not $wingetAvailable) {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ WinGet not available, skipping $($app.Name)."
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.winGetNotAvailableSkipping' -Args @($app.Name))
                 $allOk = $false
                 continue
             }
-            Write-StyledMessage -Type 'Info' -Text "📦 Installing $($app.Name)..."
+            Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.appInstalling' -Args @($app.Name))
             $result = Invoke-WingetInstall -Id $app.Id
             if ($result.Accepted) {
-                Write-StyledMessage -Type 'Success' -Text "✅ $($app.Name) installed."
+                Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.appInstalled' -Args @($app.Name))
             } else {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ $($app.Name) not installed (exit $($result.ExitCode))."
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.appNotInstalled' -Args @($app.Name, $result.ExitCode))
                 $allOk = $false
             }
         }
-        return New-StepResult -Success $allOk -Changed $allOk -Message 'Required app installation completed.'
+        return New-StepResult -Success $allOk -Changed $allOk -Message (Get-SourceTextLoc 'toolText.requiredAppInstallationCompleted')
     }
     function Deploy-CustomAssets {
-        Write-StyledMessage -Type 'Info' -Text "📦 Deploying custom configuration assets..."
+        Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.deployingCustomAssets')
         $tempDir = $script:AppConfig.Paths.Temp
         if (-not (Test-Path $tempDir)) { $null = New-Item -Path $tempDir -ItemType Directory -Force }
         $allOk = $true
@@ -5721,10 +5799,10 @@ function WinDebloat {
                     $ptDest = "$env:LOCALAPPDATA\Microsoft\PowerToys"
                     if (-not (Test-Path $ptDest)) { $null = New-Item -Path $ptDest -ItemType Directory -Force }
                     Copy-Item -Path "$ptExtract\*" -Destination $ptDest -Recurse -Force
-                    Write-StyledMessage -Type 'Success' -Text "✅ PowerToys configurations deployed."
+                    Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.powerToysConfigsDeployed')
                 }
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error deploying PowerToys configurations: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDeployingPowerToysConfigs' -Args @($_.Exception.Message))
                 $allOk = $false
             }
         }
@@ -5738,10 +5816,10 @@ function WinDebloat {
                     $nsDest = "$env:ProgramFiles\Nilesoft Shell"
                     if (-not (Test-Path $nsDest)) { $null = New-Item -Path $nsDest -ItemType Directory -Force }
                     Copy-Item -Path "$nsExtract\*" -Destination $nsDest -Recurse -Force
-                    Write-StyledMessage -Type 'Success' -Text "✅ Nilesoft Shell configuration deployed."
+                    Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.nilesoftShellConfigDeployed')
                 }
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error deploying Nilesoft Shell configuration: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDeployingNilesoftShellConfig' -Args @($_.Exception.Message))
                 $allOk = $false
             }
         }
@@ -5752,10 +5830,10 @@ function WinDebloat {
                 if (-not (Test-Path $profileDir)) { $null = New-Item -Path $profileDir -ItemType Directory -Force }
                 $targetProfile = Join-Path $profileDir "Microsoft.PowerShell_profile.ps1"
                 if (Install-RemoteFile -Url $psProfileUrl -Destination $targetProfile -MinimumBytes $script:AppConfig.MinProfileBytes -Backup) {
-                    Write-StyledMessage -Type 'Success' -Text "✅ PowerShell profile deployed."
+                    Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.powerShellProfileDeployed')
                 }
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error deploying PowerShell profile: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDeployingPowerShellProfile' -Args @($_.Exception.Message))
                 $allOk = $false
             }
         }
@@ -5766,10 +5844,10 @@ function WinDebloat {
                 if (-not (Test-Path $themesDir)) { $null = New-Item -Path $themesDir -ItemType Directory -Force }
                 $themePath = Join-Path $themesDir "atomic.omp.json"
                 if (Invoke-DownloadFile -Uri $themeUrl -OutFile $themePath -MinimumBytes 512 -ContentValidator { param($candidatePath) $null = Get-Content -LiteralPath $candidatePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop }) {
-                    Write-StyledMessage -Type 'Success' -Text "✅ Oh My Posh theme deployed."
+                    Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.ohMyPoshThemeDeployed')
                 }
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error deploying Oh My Posh theme: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDeployingOhMyPoshTheme' -Args @($_.Exception.Message))
                 $allOk = $false
             }
         }
@@ -5781,20 +5859,20 @@ function WinDebloat {
                     $settingsPath = Join-Path $wtPkg.FullName 'LocalState\settings.json'
                     if (Test-Path (Join-Path $wtPkg.FullName 'LocalState')) {
                         if (Install-RemoteFile -Url $wtSettingsUrl -Destination $settingsPath -MinimumBytes 64 -Backup) {
-                            Write-StyledMessage -Type 'Success' -Text "✅ Terminal settings deployed for $($wtPkg.Name)."
+                            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.terminalSettingsDeployedFor' -Args @($wtPkg.Name))
                         }
                     }
                 }
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error deploying Terminal settings: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDeployingTerminalSettings' -Args @($_.Exception.Message))
                 $allOk = $false
             }
         }
         Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
-        return New-StepResult -Success $allOk -Changed $allOk -Message 'Custom asset deployment completed.'
+        return New-StepResult -Success $allOk -Changed $allOk -Message (Get-SourceTextLoc 'toolText.customAssetDeploymentCompleted')
     }
     function Set-ExplorerPersonalization {
-        Write-StyledMessage -Type 'Info' -Text "⚙️ Applying File Explorer personalizations..."
+        Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.applyingFileExplorerPersonalizations')
         try {
             Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 1
@@ -5829,15 +5907,15 @@ function WinDebloat {
             Set-ItemProperty -Path $desktopIcons -Name "{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}" -Value 0 -Type DWord -Force
             Set-ItemProperty -Path $desktopIcons -Name "{645FF040-5081-101B-9F08-00AA002F954E}" -Value 0 -Type DWord -Force
             Set-ItemProperty -Path $desktopIcons -Name "{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}" -Value 0 -Type DWord -Force
-            Write-StyledMessage -Type 'Success' -Text "✅ File Explorer personalizations applied."
-            return New-StepResult -Success $true -Changed $true -Message 'File Explorer personalizations applied.'
+            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.fileExplorerPersonalizationsApplied')
+            return New-StepResult -Success $true -Changed $true -Message (Get-SourceTextLoc 'toolText.fileExplorerPersonalizationsApplied')
         } catch {
-            Write-StyledMessage -Type 'Warning' -Text "⚠️ Error applying registry keys (Explorer): $($_.Exception.Message)"
+            Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorApplyingExplorerRegistryKeys' -Args @($_.Exception.Message))
             return New-StepResult -Success $false -Message $_.Exception.Message
         }
     }
     function Restart-ExplorerSafe {
-        Write-StyledMessage -Type 'Info' -Text "🔄 Reliably restarting Explorer.exe..."
+        Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.restartingExplorer')
         try {
             Get-Process -Name explorer -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 1
@@ -5852,20 +5930,20 @@ function WinDebloat {
             $deadline = (Get-Date).AddSeconds(8)
             while ((Get-Date) -lt $deadline) {
                 if (Get-Process -Name explorer -ErrorAction SilentlyContinue) {
-                    Write-StyledMessage -Type 'Success' -Text "✅ Explorer.exe restarted successfully."
-                    return New-StepResult -Success $true -Changed $true -Message 'Explorer.exe restarted.'
+                    Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.explorerRestartedSuccessfully')
+                    return New-StepResult -Success $true -Changed $true -Message (Get-SourceTextLoc 'toolText.explorerRestarted')
                 }
                 Start-Sleep -Milliseconds 400
             }
-            Write-StyledMessage -Type 'Warning' -Text "⚠️ Explorer.exe is not active after restart."
-            return New-StepResult -Success $true -Changed $false -Message 'Explorer.exe restart attempted, uncertain state.'
+            Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.explorerNotActiveAfterRestart')
+            return New-StepResult -Success $true -Changed $false -Message (Get-SourceTextLoc 'toolText.explorerRestartAttemptedUncertain')
         } catch {
-            Write-StyledMessage -Type 'Warning' -Text "⚠️ Error restarting Explorer.exe: $($_.Exception.Message)"
+            Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorRestartingExplorer' -Args @($_.Exception.Message))
             return New-StepResult -Success $false -Message $_.Exception.Message
         }
     }
     function Invoke-AdvancedTweaks {
-        Write-StyledMessage -Type 'Info' -Text "🛠️ Running advanced system tweaks (Copilot, IPv4, classic menu)..."
+        Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.runningAdvancedTweaks')
         try {
             $cloudContent = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent"
             if (-not (Test-Path $cloudContent)) { $null = New-Item -Path $cloudContent -Force }
@@ -5898,10 +5976,10 @@ function WinDebloat {
                 if ($svc) {
                     try { Stop-Service -Name 'WSearch' -Force -ErrorAction SilentlyContinue } catch { }
                     try { Set-Service -Name 'WSearch' -StartupType Disabled -ErrorAction SilentlyContinue } catch { }
-                    Write-StyledMessage -Type 'Success' -Text "✅ Windows Search disabled."
+                    Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.windowsSearchDisabled')
                 }
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Unable to disable WSearch: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.unableToDisableWSearch' -Args @($_.Exception.Message))
             }
             try {
                 $teamsNames = @('Microsoft.Teams.Free', 'MicrosoftTeams')
@@ -5913,9 +5991,9 @@ function WinDebloat {
                         Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -ErrorAction SilentlyContinue *>$null
                     }
                 }
-                Write-StyledMessage -Type 'Success' -Text "✅ Microsoft Teams (Free) removed."
+                Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.microsoftTeamsRemoved')
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error removing Teams Free: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorRemovingTeamsFree' -Args @($_.Exception.Message))
             }
             try {
                 $copilotNamePatterns = @('Microsoft.Copilot', '*Copilot*')
@@ -5927,15 +6005,15 @@ function WinDebloat {
                 Get-AppxProvisionedPackage -Online | Where-Object { $_.DisplayName -like '*Copilot*' } | ForEach-Object {
                     Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -ErrorAction SilentlyContinue *>$null
                 }
-                Write-StyledMessage -Type 'Success' -Text "✅ Copilot components removed."
+                Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.copilotComponentsRemoved')
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error disabling Copilot: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDisablingCopilot' -Args @($_.Exception.Message))
             }
             try {
                 Remove-ShortcutsByNamePattern -NamePatterns @('*Copilot*') -AlsoRemoveFromTaskbarPins
-                Write-StyledMessage -Type 'Success' -Text "✅ Copilot shortcuts removed."
+                Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.copilotShortcutsRemoved')
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error removing Copilot shortcuts: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorRemovingCopilotShortcuts' -Args @($_.Exception.Message))
             }
             try {
                 icacls $Env:OneDrive /deny "Administrators:(D,DC)" | Out-Null
@@ -5946,10 +6024,10 @@ function WinDebloat {
                 icacls $Env:OneDrive /grant "Administrators:(D,DC)" | Out-Null
                 Set-Service -Name OneSyncSvc -StartupType Disabled -ErrorAction SilentlyContinue
             } catch { }
-            Write-StyledMessage -Type 'Success' -Text "✅ Advanced system tweaks applied."
-            return New-StepResult -Success $true -Changed $true -Message 'Advanced tweaks applied.'
+            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.advancedSystemTweaksApplied')
+            return New-StepResult -Success $true -Changed $true -Message (Get-SourceTextLoc 'toolText.advancedTweaksApplied')
         } catch {
-            Write-StyledMessage -Type 'Warning' -Text "⚠️ Error during advanced tweaks: $($_.Exception.Message)"
+            Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDuringAdvancedTweaks' -Args @($_.Exception.Message))
             return New-StepResult -Success $false -Message $_.Exception.Message
         }
     }
