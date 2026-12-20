@@ -65,7 +65,7 @@ function WinDebloat {
         .SYNOPSIS
             Installs required applications: Everything, PowerToys, Nilesoft Shell, EverythingPowerToys Plugin.
         #>
-        Write-StyledMessage -Type 'Info' -Text "🚀 Starting required app installation..."
+        Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.requiredAppInstallation')
         $apps = @(
             @{ Id = 'voidtools.Everything'; Name = 'voidtools Everything' },
             @{ Id = 'Microsoft.PowerToys'; Name = 'Microsoft PowerToys' },
@@ -76,20 +76,20 @@ function WinDebloat {
         $allOk = $true
         foreach ($app in $apps) {
             if (-not $wingetAvailable) {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ WinGet not available, skipping $($app.Name)."
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.winGetNotAvailableSkipping' -Args @($app.Name))
                 $allOk = $false
                 continue
             }
-            Write-StyledMessage -Type 'Info' -Text "📦 Installing $($app.Name)..."
+            Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.appInstalling' -Args @($app.Name))
             $result = Invoke-WingetInstall -Id $app.Id
             if ($result.Accepted) {
-                Write-StyledMessage -Type 'Success' -Text "✅ $($app.Name) installed."
+                Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.appInstalled' -Args @($app.Name))
             } else {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ $($app.Name) not installed (exit $($result.ExitCode))."
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.appNotInstalled' -Args @($app.Name, $result.ExitCode))
                 $allOk = $false
             }
         }
-        return New-StepResult -Success $allOk -Changed $allOk -Message 'Required app installation completed.'
+        return New-StepResult -Success $allOk -Changed $allOk -Message (Get-SourceTextLoc 'toolText.requiredAppInstallationCompleted')
     }
 
     # ============================================================================
@@ -102,7 +102,7 @@ function WinDebloat {
             Deploys custom configuration assets: PowerToys, Nilesoft Shell, PowerShell profile,
             Oh My Posh theme, and Windows Terminal settings.
         #>
-        Write-StyledMessage -Type 'Info' -Text "📦 Deploying custom configuration assets..."
+        Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.deployingCustomAssets')
         $tempDir = $script:AppConfig.Paths.Temp
         if (-not (Test-Path $tempDir)) { $null = New-Item -Path $tempDir -ItemType Directory -Force }
         $allOk = $true
@@ -117,10 +117,10 @@ function WinDebloat {
                     $ptDest = "$env:LOCALAPPDATA\Microsoft\PowerToys"
                     if (-not (Test-Path $ptDest)) { $null = New-Item -Path $ptDest -ItemType Directory -Force }
                     Copy-Item -Path "$ptExtract\*" -Destination $ptDest -Recurse -Force
-                    Write-StyledMessage -Type 'Success' -Text "✅ PowerToys configurations deployed."
+                    Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.powerToysConfigsDeployed')
                 }
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error deploying PowerToys configurations: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDeployingPowerToysConfigs' -Args @($_.Exception.Message))
                 $allOk = $false
             }
         }
@@ -135,10 +135,10 @@ function WinDebloat {
                     $nsDest = "$env:ProgramFiles\Nilesoft Shell"
                     if (-not (Test-Path $nsDest)) { $null = New-Item -Path $nsDest -ItemType Directory -Force }
                     Copy-Item -Path "$nsExtract\*" -Destination $nsDest -Recurse -Force
-                    Write-StyledMessage -Type 'Success' -Text "✅ Nilesoft Shell configuration deployed."
+                    Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.nilesoftShellConfigDeployed')
                 }
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error deploying Nilesoft Shell configuration: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDeployingNilesoftShellConfig' -Args @($_.Exception.Message))
                 $allOk = $false
             }
         }
@@ -150,10 +150,10 @@ function WinDebloat {
                 if (-not (Test-Path $profileDir)) { $null = New-Item -Path $profileDir -ItemType Directory -Force }
                 $targetProfile = Join-Path $profileDir "Microsoft.PowerShell_profile.ps1"
                 if (Install-RemoteFile -Url $psProfileUrl -Destination $targetProfile -MinimumBytes $script:AppConfig.MinProfileBytes -Backup) {
-                    Write-StyledMessage -Type 'Success' -Text "✅ PowerShell profile deployed."
+                    Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.powerShellProfileDeployed')
                 }
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error deploying PowerShell profile: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDeployingPowerShellProfile' -Args @($_.Exception.Message))
                 $allOk = $false
             }
         }
@@ -165,10 +165,10 @@ function WinDebloat {
                 if (-not (Test-Path $themesDir)) { $null = New-Item -Path $themesDir -ItemType Directory -Force }
                 $themePath = Join-Path $themesDir "atomic.omp.json"
                 if (Invoke-DownloadFile -Uri $themeUrl -OutFile $themePath -MinimumBytes 512 -ContentValidator { param($candidatePath) $null = Get-Content -LiteralPath $candidatePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop }) {
-                    Write-StyledMessage -Type 'Success' -Text "✅ Oh My Posh theme deployed."
+                    Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.ohMyPoshThemeDeployed')
                 }
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error deploying Oh My Posh theme: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDeployingOhMyPoshTheme' -Args @($_.Exception.Message))
                 $allOk = $false
             }
         }
@@ -181,18 +181,18 @@ function WinDebloat {
                     $settingsPath = Join-Path $wtPkg.FullName 'LocalState\settings.json'
                     if (Test-Path (Join-Path $wtPkg.FullName 'LocalState')) {
                         if (Install-RemoteFile -Url $wtSettingsUrl -Destination $settingsPath -MinimumBytes 64 -Backup) {
-                            Write-StyledMessage -Type 'Success' -Text "✅ Terminal settings deployed for $($wtPkg.Name)."
+                            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.terminalSettingsDeployedFor' -Args @($wtPkg.Name))
                         }
                     }
                 }
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error deploying Terminal settings: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDeployingTerminalSettings' -Args @($_.Exception.Message))
                 $allOk = $false
             }
         }
 
         Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
-        return New-StepResult -Success $allOk -Changed $allOk -Message 'Custom asset deployment completed.'
+        return New-StepResult -Success $allOk -Changed $allOk -Message (Get-SourceTextLoc 'toolText.customAssetDeploymentCompleted')
     }
 
     # ============================================================================
@@ -204,7 +204,7 @@ function WinDebloat {
         .SYNOPSIS
             Personalizes File Explorer: shows extensions, dark mode, hides Bing ads, etc.
         #>
-        Write-StyledMessage -Type 'Info' -Text "⚙️ Applying File Explorer personalizations..."
+        Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.applyingFileExplorerPersonalizations')
         try {
             Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 1
@@ -239,10 +239,10 @@ function WinDebloat {
             Set-ItemProperty -Path $desktopIcons -Name "{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}" -Value 0 -Type DWord -Force
             Set-ItemProperty -Path $desktopIcons -Name "{645FF040-5081-101B-9F08-00AA002F954E}" -Value 0 -Type DWord -Force
             Set-ItemProperty -Path $desktopIcons -Name "{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}" -Value 0 -Type DWord -Force
-            Write-StyledMessage -Type 'Success' -Text "✅ File Explorer personalizations applied."
-            return New-StepResult -Success $true -Changed $true -Message 'File Explorer personalizations applied.'
+            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.fileExplorerPersonalizationsApplied')
+            return New-StepResult -Success $true -Changed $true -Message (Get-SourceTextLoc 'toolText.fileExplorerPersonalizationsApplied')
         } catch {
-            Write-StyledMessage -Type 'Warning' -Text "⚠️ Error applying registry keys (Explorer): $($_.Exception.Message)"
+            Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorApplyingExplorerRegistryKeys' -Args @($_.Exception.Message))
             return New-StepResult -Success $false -Message $_.Exception.Message
         }
     }
@@ -252,7 +252,7 @@ function WinDebloat {
         .SYNOPSIS
             Safely restarts Explorer.exe.
         #>
-        Write-StyledMessage -Type 'Info' -Text "🔄 Reliably restarting Explorer.exe..."
+        Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.restartingExplorer')
         try {
             Get-Process -Name explorer -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 1
@@ -267,15 +267,15 @@ function WinDebloat {
             $deadline = (Get-Date).AddSeconds(8)
             while ((Get-Date) -lt $deadline) {
                 if (Get-Process -Name explorer -ErrorAction SilentlyContinue) {
-                    Write-StyledMessage -Type 'Success' -Text "✅ Explorer.exe restarted successfully."
-                    return New-StepResult -Success $true -Changed $true -Message 'Explorer.exe restarted.'
+                    Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.explorerRestartedSuccessfully')
+                    return New-StepResult -Success $true -Changed $true -Message (Get-SourceTextLoc 'toolText.explorerRestarted')
                 }
                 Start-Sleep -Milliseconds 400
             }
-            Write-StyledMessage -Type 'Warning' -Text "⚠️ Explorer.exe is not active after restart."
-            return New-StepResult -Success $true -Changed $false -Message 'Explorer.exe restart attempted, uncertain state.'
+            Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.explorerNotActiveAfterRestart')
+            return New-StepResult -Success $true -Changed $false -Message (Get-SourceTextLoc 'toolText.explorerRestartAttemptedUncertain')
         } catch {
-            Write-StyledMessage -Type 'Warning' -Text "⚠️ Error restarting Explorer.exe: $($_.Exception.Message)"
+            Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorRestartingExplorer' -Args @($_.Exception.Message))
             return New-StepResult -Success $false -Message $_.Exception.Message
         }
     }
@@ -289,7 +289,7 @@ function WinDebloat {
         .SYNOPSIS
             Advanced tweaks: blocks telemetry, OneDrive, Edge, Copilot, classic menu, IPv4, etc.
         #>
-        Write-StyledMessage -Type 'Info' -Text "🛠️ Running advanced system tweaks (Copilot, IPv4, classic menu)..."
+        Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.runningAdvancedTweaks')
         try {
             $cloudContent = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent"
             if (-not (Test-Path $cloudContent)) { $null = New-Item -Path $cloudContent -Force }
@@ -322,10 +322,10 @@ function WinDebloat {
                 if ($svc) {
                     try { Stop-Service -Name 'WSearch' -Force -ErrorAction SilentlyContinue } catch { }
                     try { Set-Service -Name 'WSearch' -StartupType Disabled -ErrorAction SilentlyContinue } catch { }
-                    Write-StyledMessage -Type 'Success' -Text "✅ Windows Search disabled."
+                    Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.windowsSearchDisabled')
                 }
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Unable to disable WSearch: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.unableToDisableWSearch' -Args @($_.Exception.Message))
             }
             try {
                 $teamsNames = @('Microsoft.Teams.Free', 'MicrosoftTeams')
@@ -337,9 +337,9 @@ function WinDebloat {
                         Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -ErrorAction SilentlyContinue *>$null
                     }
                 }
-                Write-StyledMessage -Type 'Success' -Text "✅ Microsoft Teams (Free) removed."
+                Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.microsoftTeamsRemoved')
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error removing Teams Free: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorRemovingTeamsFree' -Args @($_.Exception.Message))
             }
             try {
                 $copilotNamePatterns = @('Microsoft.Copilot', '*Copilot*')
@@ -351,15 +351,15 @@ function WinDebloat {
                 Get-AppxProvisionedPackage -Online | Where-Object { $_.DisplayName -like '*Copilot*' } | ForEach-Object {
                     Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -ErrorAction SilentlyContinue *>$null
                 }
-                Write-StyledMessage -Type 'Success' -Text "✅ Copilot components removed."
+                Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.copilotComponentsRemoved')
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error disabling Copilot: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDisablingCopilot' -Args @($_.Exception.Message))
             }
             try {
                 Remove-ShortcutsByNamePattern -NamePatterns @('*Copilot*') -AlsoRemoveFromTaskbarPins
-                Write-StyledMessage -Type 'Success' -Text "✅ Copilot shortcuts removed."
+                Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.copilotShortcutsRemoved')
             } catch {
-                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error removing Copilot shortcuts: $($_.Exception.Message)"
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorRemovingCopilotShortcuts' -Args @($_.Exception.Message))
             }
             try {
                 icacls $Env:OneDrive /deny "Administrators:(D,DC)" | Out-Null
@@ -370,10 +370,10 @@ function WinDebloat {
                 icacls $Env:OneDrive /grant "Administrators:(D,DC)" | Out-Null
                 Set-Service -Name OneSyncSvc -StartupType Disabled -ErrorAction SilentlyContinue
             } catch { }
-            Write-StyledMessage -Type 'Success' -Text "✅ Advanced system tweaks applied."
-            return New-StepResult -Success $true -Changed $true -Message 'Advanced tweaks applied.'
+            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.advancedSystemTweaksApplied')
+            return New-StepResult -Success $true -Changed $true -Message (Get-SourceTextLoc 'toolText.advancedTweaksApplied')
         } catch {
-            Write-StyledMessage -Type 'Warning' -Text "⚠️ Error during advanced tweaks: $($_.Exception.Message)"
+            Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDuringAdvancedTweaks' -Args @($_.Exception.Message))
             return New-StepResult -Success $false -Message $_.Exception.Message
         }
     }
