@@ -196,7 +196,7 @@ WinToolkit/
 | `VideoDriverReinstall.ps1`   | Video driver reinstallation                  |
 | `WinBackupDriver.ps1`        | System driver backup and restore             |
 | `WinCleaner.ps1`             | Temporary files and cache cleanup            |
-| `WinDebloat.ps1`             | Windows bloatware removal                    |
+| `WinDebloat.ps1`             | Windows optimization and debloat (services, apps, assets, Explorer, tweaks) |
 | `WinDeleteUserProfiles.ps1`  | Delete Windows user profiles                 |
 | `WinExportLog.ps1`           | Diagnostic log export for debugging          |
 | `WinReinstallStore.ps1`      | Microsoft Store & WinGet reinstallation      |
