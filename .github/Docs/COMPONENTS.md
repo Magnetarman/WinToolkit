@@ -384,21 +384,28 @@ reference because running them today changes nothing.
 
 `WinDebloat` · `tools/WinDebloat.ps1`
 
-Intended to disable and optimise the services commonly used for telemetry, so that the system
-stops reporting usage data and spends fewer resources in the background.
+Intended to optimize and debloat the Windows system by disabling unnecessary services,
+installing required applications, deploying configuration assets, personalizing File
+Explorer, applying advanced system tweaks, and safely restarting Explorer.
 
-**Current state:** the tool opens its session, iterates over an empty list and reports success
-without touching the system. The service list `$DebloatServices` contains no entries, and the
-`Stop-Service` / `Set-Service -StartupType Disabled` logic is commented out as `PLACEHOLDER`
-in the source.
+**Current state:** the tool opens its session, iterates over an empty service list and
+executes its orchestration pipeline: service optimization (placeholder, empty service
+list), required app installation (Everything, PowerToys, Nilesoft Shell,
+EverythingPowerToys Plugin via WinGet), configuration asset deployment (PowerToys,
+Nilesoft Shell, PowerShell profile, Oh My Posh theme, Windows Terminal settings), File
+Explorer personalizations, advanced system tweaks (telemetry, OneDrive, Edge, Copilot,
+classic menu, IPv4), and Explorer restart. All modification logic is commented out as
+`PLACEHOLDER` in the source, so running it today changes nothing beyond logging.
 
-The intended design, visible in the code, is a declarative list:
+The intended design is a declarative service list:
 
 ```powershell
-@{ Name = 'DiagTrack'; Description = 'Telemetria'; Action = 'Stop' }
+@{ Name = 'DiagTrack'; Description = 'Telemetry'; Action = 'Stop' }
 ```
 
-Populating that array is all that is needed to make the tool functional.
+Populating that array is all that is needed to enable the service optimization branch.
+The remaining branches (apps, assets, Explorer, tweaks) call external helpers and
+configuration URLs from `$script:AppConfig.URLs`.
 
 ### WinDriverInstall
 
