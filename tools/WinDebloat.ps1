@@ -1,25 +1,42 @@
 function WinDebloat {
     <#
     .SYNOPSIS
-        Optimizes the system by disabling unnecessary services.
+        Optimizes and debloats the Windows system.
+
     .DESCRIPTION
-        Analyzes and stops unnecessary Windows services to improve overall performance
-        and reduce resource usage.
+        Performs optimization and debloat operations: disables unnecessary services,
+        installs required applications, deploys configuration assets, personalizes
+        File Explorer, applies advanced system tweaks, and safely restarts Explorer.
+
+    .PARAMETER CountdownSeconds
+        Number of seconds in the countdown before restarting.
+
+    .PARAMETER SuppressIndividualReboot
+        Suppresses individual reboot.
+
+    .OUTPUTS
+        None. The function does not return output.
     #>
     [CmdletBinding()]
     param(
+        [Parameter()]
+        [ValidateRange(0, 300)]
         [int]$CountdownSeconds = 30,
         [switch]$SuppressIndividualReboot
     )
 
     Start-ToolkitSession -ToolName "WinDebloat" -SubTitle (Get-SourceTextLoc 'uiText.windebloatToolkit')
 
-    # Struttura: @{ Name = 'NomeServizio'; Description = 'Cosa fa'; Action = 'Stop/Disable' }
-    $DebloatServices = @(
-        # @{ Name = 'DiagTrack'; Description = 'Telemetria'; Action = 'Stop' }
-    )
-
     $rebootRequired = $false
+
+    # ============================================================================
+    # REGION: Service optimization
+    # ============================================================================
+
+    # Structure: @{ Name = 'ServiceName'; Description = 'What it does'; Action = 'Stop/Disable' }
+    $DebloatServices = @(
+        # @{ Name = 'DiagTrack'; Description = 'Telemetry'; Action = 'Stop' }
+    )
 
     function Invoke-ServiceOptimization {
         param([hashtable]$ServiceConfig)
@@ -39,10 +56,353 @@ function WinDebloat {
         }
     }
 
+    # ============================================================================
+    # REGION: Required app installation
+    # ============================================================================
+
+    function Install-RequiredApps {
+        <#
+        .SYNOPSIS
+            Installs required applications: Everything, PowerToys, Nilesoft Shell, EverythingPowerToys Plugin.
+        #>
+        Write-StyledMessage -Type 'Info' -Text "🚀 Starting required app installation..."
+        $apps = @(
+            @{ Id = 'voidtools.Everything'; Name = 'voidtools Everything' },
+            @{ Id = 'Microsoft.PowerToys'; Name = 'Microsoft PowerToys' },
+            @{ Id = '9N2DRHJ970D9'; Name = 'EverythingPowerToys Plugin' },
+            @{ Id = 'nilesoft.shell'; Name = 'Nilesoft Shell' }
+        )
+        $wingetAvailable = [bool](Get-WinGetExecutable)
+        $allOk = $true
+        foreach ($app in $apps) {
+            if (-not $wingetAvailable) {
+                Write-StyledMessage -Type 'Warning' -Text "⚠️ WinGet not available, skipping $($app.Name)."
+                $allOk = $false
+                continue
+            }
+            Write-StyledMessage -Type 'Info' -Text "📦 Installing $($app.Name)..."
+            $result = Invoke-WingetInstall -Id $app.Id
+            if ($result.Accepted) {
+                Write-StyledMessage -Type 'Success' -Text "✅ $($app.Name) installed."
+            } else {
+                Write-StyledMessage -Type 'Warning' -Text "⚠️ $($app.Name) not installed (exit $($result.ExitCode))."
+                $allOk = $false
+            }
+        }
+        return New-StepResult -Success $allOk -Changed $allOk -Message 'Required app installation completed.'
+    }
+
+    # ============================================================================
+    # REGION: Deploy configuration assets
+    # ============================================================================
+
+    function Deploy-CustomAssets {
+        <#
+        .SYNOPSIS
+            Deploys custom configuration assets: PowerToys, Nilesoft Shell, PowerShell profile,
+            Oh My Posh theme, and Windows Terminal settings.
+        #>
+        Write-StyledMessage -Type 'Info' -Text "📦 Deploying custom configuration assets..."
+        $tempDir = $script:AppConfig.Paths.Temp
+        if (-not (Test-Path $tempDir)) { $null = New-Item -Path $tempDir -ItemType Directory -Force }
+        $allOk = $true
+
+        $ptUrl = $script:AppConfig.URLs.PowerToysConfig
+        if ($ptUrl) {
+            try {
+                $ptZip = Join-Path $tempDir "PowerToys.zip"
+                $ptExtract = Join-Path $tempDir "PowerToys_Extracted"
+                if (Invoke-DownloadFile -Uri $ptUrl -OutFile $ptZip -MinimumBytes 1024) {
+                    Expand-Archive -Path $ptZip -DestinationPath $ptExtract -Force
+                    $ptDest = "$env:LOCALAPPDATA\Microsoft\PowerToys"
+                    if (-not (Test-Path $ptDest)) { $null = New-Item -Path $ptDest -ItemType Directory -Force }
+                    Copy-Item -Path "$ptExtract\*" -Destination $ptDest -Recurse -Force
+                    Write-StyledMessage -Type 'Success' -Text "✅ PowerToys configurations deployed."
+                }
+            } catch {
+                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error deploying PowerToys configurations: $($_.Exception.Message)"
+                $allOk = $false
+            }
+        }
+
+        $nsUrl = $script:AppConfig.URLs.NilesoftConfig
+        if ($nsUrl) {
+            try {
+                $nsZip = Join-Path $tempDir "NilesoftShell.zip"
+                $nsExtract = Join-Path $tempDir "NilesoftShell_Extracted"
+                if (Invoke-DownloadFile -Uri $nsUrl -OutFile $nsZip -MinimumBytes 1024) {
+                    Expand-Archive -Path $nsZip -DestinationPath $nsExtract -Force
+                    $nsDest = "$env:ProgramFiles\Nilesoft Shell"
+                    if (-not (Test-Path $nsDest)) { $null = New-Item -Path $nsDest -ItemType Directory -Force }
+                    Copy-Item -Path "$nsExtract\*" -Destination $nsDest -Recurse -Force
+                    Write-StyledMessage -Type 'Success' -Text "✅ Nilesoft Shell configuration deployed."
+                }
+            } catch {
+                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error deploying Nilesoft Shell configuration: $($_.Exception.Message)"
+                $allOk = $false
+            }
+        }
+
+        $psProfileUrl = $script:AppConfig.URLs.PowerShellProfile
+        if ($psProfileUrl) {
+            try {
+                $profileDir = Join-Path $env:USERPROFILE "Documents\PowerShell"
+                if (-not (Test-Path $profileDir)) { $null = New-Item -Path $profileDir -ItemType Directory -Force }
+                $targetProfile = Join-Path $profileDir "Microsoft.PowerShell_profile.ps1"
+                if (Install-RemoteFile -Url $psProfileUrl -Destination $targetProfile -MinimumBytes $script:AppConfig.MinProfileBytes -Backup) {
+                    Write-StyledMessage -Type 'Success' -Text "✅ PowerShell profile deployed."
+                }
+            } catch {
+                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error deploying PowerShell profile: $($_.Exception.Message)"
+                $allOk = $false
+            }
+        }
+
+        $themeUrl = if ($script:AppConfig.URLs.OhMyPoshThemeUrls.Count -gt 0) { $script:AppConfig.URLs.OhMyPoshThemeUrls[0] } else { $null }
+        if ($themeUrl) {
+            try {
+                $themesDir = Join-Path $env:USERPROFILE "Documents\PowerShell\Themes"
+                if (-not (Test-Path $themesDir)) { $null = New-Item -Path $themesDir -ItemType Directory -Force }
+                $themePath = Join-Path $themesDir "atomic.omp.json"
+                if (Invoke-DownloadFile -Uri $themeUrl -OutFile $themePath -MinimumBytes 512 -ContentValidator { param($candidatePath) $null = Get-Content -LiteralPath $candidatePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop }) {
+                    Write-StyledMessage -Type 'Success' -Text "✅ Oh My Posh theme deployed."
+                }
+            } catch {
+                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error deploying Oh My Posh theme: $($_.Exception.Message)"
+                $allOk = $false
+            }
+        }
+
+        $wtSettingsUrl = $script:AppConfig.URLs.WindowsTerminalSettings
+        if ($wtSettingsUrl) {
+            try {
+                $wtPackages = Get-ChildItem -Path "$env:LOCALAPPDATA\Packages" -Directory -Filter 'Microsoft.WindowsTerminal*' -ErrorAction SilentlyContinue
+                foreach ($wtPkg in $wtPackages) {
+                    $settingsPath = Join-Path $wtPkg.FullName 'LocalState\settings.json'
+                    if (Test-Path (Join-Path $wtPkg.FullName 'LocalState')) {
+                        if (Install-RemoteFile -Url $wtSettingsUrl -Destination $settingsPath -MinimumBytes 64 -Backup) {
+                            Write-StyledMessage -Type 'Success' -Text "✅ Terminal settings deployed for $($wtPkg.Name)."
+                        }
+                    }
+                }
+            } catch {
+                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error deploying Terminal settings: $($_.Exception.Message)"
+                $allOk = $false
+            }
+        }
+
+        Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+        return New-StepResult -Success $allOk -Changed $allOk -Message 'Custom asset deployment completed.'
+    }
+
+    # ============================================================================
+    # REGION: File Explorer personalization
+    # ============================================================================
+
+    function Set-ExplorerPersonalization {
+        <#
+        .SYNOPSIS
+            Personalizes File Explorer: shows extensions, dark mode, hides Bing ads, etc.
+        #>
+        Write-StyledMessage -Type 'Info' -Text "⚙️ Applying File Explorer personalizations..."
+        try {
+            Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 1
+            $explorerAdv = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
+            if (-not (Test-Path $explorerAdv)) { $null = New-Item -Path $explorerAdv -Force }
+            Set-ItemProperty -Path $explorerAdv -Name "Hidden" -Value 1 -Type DWord -Force
+            Set-ItemProperty -Path $explorerAdv -Name "HideFileExt" -Value 0 -Type DWord -Force
+            Set-ItemProperty -Path $explorerAdv -Name "UseCompactMode" -Value 1 -Type DWord -Force
+            Set-ItemProperty -Path $explorerAdv -Name "AutoCheckSelect" -Value 0 -Type DWord -Force
+            Set-ItemProperty -Path $explorerAdv -Name "ShowInfoTip" -Value 1 -Type DWord -Force
+            Set-ItemProperty -Path $explorerAdv -Name "ShowTaskViewButton" -Value 1 -Type DWord -Force
+            Set-ItemProperty -Path $explorerAdv -Name "ShowSyncProviderNotifications" -Value 0 -Type DWord -Force
+            Set-ItemProperty -Path $explorerAdv -Name "ShowCompColor" -Value 1 -Type DWord -Force
+            $explorerBase = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer"
+            Set-ItemProperty -Path $explorerBase -Name "ShowRecent" -Value 0 -Type DWord -Force
+            Set-ItemProperty -Path $explorerBase -Name "ShowFrequent" -Value 0 -Type DWord -Force
+            $bingSearch = "HKCU:\Software\Policies\Microsoft\Windows\Explorer"
+            if (-not (Test-Path $bingSearch)) { $null = New-Item -Path $bingSearch -Force }
+            Set-ItemProperty -Path $bingSearch -Name "DisableSearchBoxSuggestions" -Value 1 -Type DWord -Force
+            $personalize = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+            Set-ItemProperty -Path $personalize -Name "AppsUseLightTheme" -Value 0 -Type DWord -Force
+            Set-ItemProperty -Path $personalize -Name "SystemUsesLightTheme" -Value 0 -Type DWord -Force
+            $crashControl = "HKLM:\System\CurrentControlSet\Control\CrashControl"
+            Set-ItemProperty -Path $crashControl -Name "DisplayParameters" -Value 1 -Type DWord -Force
+            $searchBox = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Search"
+            Set-ItemProperty -Path $searchBox -Name "SearchboxTaskbarMode" -Value 0 -Type DWord -Force
+            $systemPol = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"
+            Set-ItemProperty -Path $systemPol -Name "VerboseStatus" -Value 1 -Type DWord -Force
+            $desktopIcons = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel"
+            if (-not (Test-Path $desktopIcons)) { $null = New-Item -Path $desktopIcons -Force }
+            Set-ItemProperty -Path $desktopIcons -Name "{20D04FE0-3AEA-1069-A2D8-08002B30309D}" -Value 0 -Type DWord -Force
+            Set-ItemProperty -Path $desktopIcons -Name "{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}" -Value 0 -Type DWord -Force
+            Set-ItemProperty -Path $desktopIcons -Name "{645FF040-5081-101B-9F08-00AA002F954E}" -Value 0 -Type DWord -Force
+            Set-ItemProperty -Path $desktopIcons -Name "{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}" -Value 0 -Type DWord -Force
+            Write-StyledMessage -Type 'Success' -Text "✅ File Explorer personalizations applied."
+            return New-StepResult -Success $true -Changed $true -Message 'File Explorer personalizations applied.'
+        } catch {
+            Write-StyledMessage -Type 'Warning' -Text "⚠️ Error applying registry keys (Explorer): $($_.Exception.Message)"
+            return New-StepResult -Success $false -Message $_.Exception.Message
+        }
+    }
+
+    function Restart-ExplorerSafe {
+        <#
+        .SYNOPSIS
+            Safely restarts Explorer.exe.
+        #>
+        Write-StyledMessage -Type 'Info' -Text "🔄 Reliably restarting Explorer.exe..."
+        try {
+            Get-Process -Name explorer -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 1
+            $started = $false
+            try {
+                Start-Process -FilePath "explorer.exe" -ErrorAction Stop | Out-Null
+                $started = $true
+            } catch { }
+            if (-not $started) {
+                try { Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "start", "explorer.exe" -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null } catch { }
+            }
+            $deadline = (Get-Date).AddSeconds(8)
+            while ((Get-Date) -lt $deadline) {
+                if (Get-Process -Name explorer -ErrorAction SilentlyContinue) {
+                    Write-StyledMessage -Type 'Success' -Text "✅ Explorer.exe restarted successfully."
+                    return New-StepResult -Success $true -Changed $true -Message 'Explorer.exe restarted.'
+                }
+                Start-Sleep -Milliseconds 400
+            }
+            Write-StyledMessage -Type 'Warning' -Text "⚠️ Explorer.exe is not active after restart."
+            return New-StepResult -Success $true -Changed $false -Message 'Explorer.exe restart attempted, uncertain state.'
+        } catch {
+            Write-StyledMessage -Type 'Warning' -Text "⚠️ Error restarting Explorer.exe: $($_.Exception.Message)"
+            return New-StepResult -Success $false -Message $_.Exception.Message
+        }
+    }
+
+    # ============================================================================
+    # REGION: Advanced system tweaks
+    # ============================================================================
+
+    function Invoke-AdvancedTweaks {
+        <#
+        .SYNOPSIS
+            Advanced tweaks: blocks telemetry, OneDrive, Edge, Copilot, classic menu, IPv4, etc.
+        #>
+        Write-StyledMessage -Type 'Info' -Text "🛠️ Running advanced system tweaks (Copilot, IPv4, classic menu)..."
+        try {
+            $cloudContent = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent"
+            if (-not (Test-Path $cloudContent)) { $null = New-Item -Path $cloudContent -Force }
+            Set-ItemProperty -Path $cloudContent -Name "DisableWindowsConsumerFeatures" -Value 1 -Type DWord -Force
+            $taskbarDev = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings"
+            if (-not (Test-Path $taskbarDev)) { $null = New-Item -Path $taskbarDev -Force }
+            Set-ItemProperty -Path $taskbarDev -Name "TaskbarEndTask" -Value 1 -Type DWord -Force
+            New-Item -Path "HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32" -Force -Value "" | Out-Null
+            $tcpip6 = "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters"
+            Set-ItemProperty -Path $tcpip6 -Name "DisabledComponents" -Value 32 -Type DWord -Force
+            $edgeUpdate = "HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate"
+            if (-not (Test-Path $edgeUpdate)) { $null = New-Item -Path $edgeUpdate -Force }
+            Set-ItemProperty -Path $edgeUpdate -Name "CreateDesktopShortcutDefault" -Value 0 -Type DWord -Force
+            $edgePol = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"
+            if (-not (Test-Path $edgePol)) { $null = New-Item -Path $edgePol -Force }
+            Set-ItemProperty -Path $edgePol -Name "PersonalizationReportingEnabled" -Value 0 -Type DWord -Force
+            Set-ItemProperty -Path $edgePol -Name "ShowRecommendationsEnabled" -Value 0 -Type DWord -Force
+            Set-ItemProperty -Path $edgePol -Name "HideFirstRunExperience" -Value 1 -Type DWord -Force
+            Set-ItemProperty -Path $edgePol -Name "UserFeedbackAllowed" -Value 0 -Type DWord -Force
+            Set-ItemProperty -Path $edgePol -Name "ConfigureDoNotTrack" -Value 1 -Type DWord -Force
+            $winCopilot = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot"
+            if (-not (Test-Path $winCopilot)) { $null = New-Item -Path $winCopilot -Force }
+            Set-ItemProperty -Path $winCopilot -Name "TurnOffWindowsCopilot" -Value 1 -Type DWord -Force
+            $winCopilotCU = "HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot"
+            if (-not (Test-Path $winCopilotCU)) { $null = New-Item -Path $winCopilotCU -Force }
+            Set-ItemProperty -Path $winCopilotCU -Name "TurnOffWindowsCopilot" -Value 1 -Type DWord -Force
+            Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "ShowCopilotButton" -Value 0 -Type DWord -Force
+            try {
+                $svc = Get-Service -Name 'WSearch' -ErrorAction SilentlyContinue
+                if ($svc) {
+                    try { Stop-Service -Name 'WSearch' -Force -ErrorAction SilentlyContinue } catch { }
+                    try { Set-Service -Name 'WSearch' -StartupType Disabled -ErrorAction SilentlyContinue } catch { }
+                    Write-StyledMessage -Type 'Success' -Text "✅ Windows Search disabled."
+                }
+            } catch {
+                Write-StyledMessage -Type 'Warning' -Text "⚠️ Unable to disable WSearch: $($_.Exception.Message)"
+            }
+            try {
+                $teamsNames = @('Microsoft.Teams.Free', 'MicrosoftTeams')
+                foreach ($n in $teamsNames) {
+                    Get-AppxPackage -Name $n -AllUsers -ErrorAction SilentlyContinue | ForEach-Object {
+                        Remove-AppxPackage -Package $_.PackageFullName -ErrorAction SilentlyContinue *>$null
+                    }
+                    Get-AppxProvisionedPackage -Online | Where-Object { $_.DisplayName -eq $n } | ForEach-Object {
+                        Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -ErrorAction SilentlyContinue *>$null
+                    }
+                }
+                Write-StyledMessage -Type 'Success' -Text "✅ Microsoft Teams (Free) removed."
+            } catch {
+                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error removing Teams Free: $($_.Exception.Message)"
+            }
+            try {
+                $copilotNamePatterns = @('Microsoft.Copilot', '*Copilot*')
+                foreach ($pat in $copilotNamePatterns) {
+                    Get-AppxPackage -AllUsers -Name $pat -ErrorAction SilentlyContinue | ForEach-Object {
+                        Remove-AppxPackage -Package $_.PackageFullName -ErrorAction SilentlyContinue *>$null
+                    }
+                }
+                Get-AppxProvisionedPackage -Online | Where-Object { $_.DisplayName -like '*Copilot*' } | ForEach-Object {
+                    Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -ErrorAction SilentlyContinue *>$null
+                }
+                Write-StyledMessage -Type 'Success' -Text "✅ Copilot components removed."
+            } catch {
+                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error disabling Copilot: $($_.Exception.Message)"
+            }
+            try {
+                Remove-ShortcutsByNamePattern -NamePatterns @('*Copilot*') -AlsoRemoveFromTaskbarPins
+                Write-StyledMessage -Type 'Success' -Text "✅ Copilot shortcuts removed."
+            } catch {
+                Write-StyledMessage -Type 'Warning' -Text "⚠️ Error removing Copilot shortcuts: $($_.Exception.Message)"
+            }
+            try {
+                icacls $Env:OneDrive /deny "Administrators:(D,DC)" | Out-Null
+                Start-Process 'C:\Windows\System32\OneDriveSetup.exe' -ArgumentList '/uninstall' -Wait -ErrorAction SilentlyContinue
+                Stop-Process -Name FileCoAuth, Explorer -Force -ErrorAction SilentlyContinue
+                Remove-Item "$Env:LocalAppData\Microsoft\OneDrive" -Recurse -Force -ErrorAction SilentlyContinue
+                Remove-Item "C:\ProgramData\Microsoft OneDrive" -Recurse -Force -ErrorAction SilentlyContinue
+                icacls $Env:OneDrive /grant "Administrators:(D,DC)" | Out-Null
+                Set-Service -Name OneSyncSvc -StartupType Disabled -ErrorAction SilentlyContinue
+            } catch { }
+            Write-StyledMessage -Type 'Success' -Text "✅ Advanced system tweaks applied."
+            return New-StepResult -Success $true -Changed $true -Message 'Advanced tweaks applied.'
+        } catch {
+            Write-StyledMessage -Type 'Warning' -Text "⚠️ Error during advanced tweaks: $($_.Exception.Message)"
+            return New-StepResult -Success $false -Message $_.Exception.Message
+        }
+    }
+
+    # ============================================================================
+    # MAIN ORCHESTRATION
+    # ============================================================================
+
     try {
         Write-StyledMessage -Type 'Info' -Text ("🚀 " + (Get-SourceTextLoc 'toolText.startingServiceDebloatProcess'))
+
+        # 1. Service optimization
         foreach ($service in $DebloatServices) { Invoke-ServiceOptimization -ServiceConfig $service }
-        # PLACEHOLDER: Altre operazioni (Registro, Task schedulati, ecc.)
+
+        # 2. Required app installation
+        Install-RequiredApps
+
+        # 3. Deploy configuration assets
+        Deploy-CustomAssets
+
+        # 4. File Explorer personalization
+        Set-ExplorerPersonalization
+
+        # 5. Advanced system tweaks
+        Invoke-AdvancedTweaks
+
+        # 6. Restart Explorer
+        Restart-ExplorerSafe
+
         Write-StyledMessage -Type 'Success' -Text ((Get-SourceTextLoc 'toolText.debloatOperationsCompleted'))
 
         if ($rebootRequired) {
@@ -55,311 +415,5 @@ function WinDebloat {
     finally {
         Write-StyledMessage -Type 'Info' -Text ("♻️ " + (Get-SourceTextLoc 'toolText.resourceCleanupAndWindebloatSessionShutdown'))
         Write-ToolkitLog -Level INFO -Message (Get-SourceTextLoc 'toolText.windebloatSessionEnded')
-    }
-}
-
-function Install-RequiredApps {
-    <#
-    .SYNOPSIS
-    Installa le applicazioni richieste: Everything, PowerToys, Nilesoft Shell, WingetUI, EverythingPowerToys Plugin.
-    #>
-    Write-StyledMessage -Type Info -Text "🚀 Avvio installazione applicazioni richieste..."
-    $apps = @(
-        @{ Id = 'voidtools.Everything'; Name = 'voidtools Everything' },
-        @{ Id = 'Microsoft.PowerToys'; Name = 'Microsoft PowerToys' },
-        @{ Id = '9N2DRHJ970D9'; Name = 'EverythingPowerToys Plugin' },
-        @{ Id = 'nilesoft.shell'; Name = 'Nilesoft Shell' }
-    )
-    $wingetAvailable = [bool](Get-WinGetExecutable)
-    $allOk = $true
-    foreach ($app in $apps) {
-        if (-not $wingetAvailable) {
-            Write-StyledMessage -Type Warning -Text "⚠️ WinGet non disponibile, salto $($app.Name)."
-            $allOk = $false
-            continue
-        }
-        Write-StyledMessage -Type Info -Text "📦 Installazione $($app.Name)..."
-        $result = Invoke-WingetInstall -Id $app.Id
-        if ($result.Accepted) {
-            Write-StyledMessage -Type Success -Text "✅ $($app.Name) installato."
-        } else {
-            Write-StyledMessage -Type Warning -Text "⚠️ $($app.Name) non installato (exit $($result.ExitCode))."
-            $allOk = $false
-        }
-    }
-    return New-StepResult -Success $allOk -Changed $allOk -Message 'Installazione applicazioni completata.'
-}
-
-function Deploy-CustomAssets {
-    <#
-    .SYNOPSIS
-    Deploya asset di configurazione personalizzati: PowerToys, Nilesoft Shell, profilo PowerShell,
-    tema Oh My Posh e impostazioni Windows Terminal.
-    #>
-    Write-StyledMessage -Type Info -Text "📦 Deploy asset di configurazione personalizzati..."
-    $tempDir = $script:AppConfig.Paths.Temp
-    if (-not (Test-Path $tempDir)) { $null = New-Item -Path $tempDir -ItemType Directory -Force }
-    $allOk = $true
-
-    $ptUrl = $script:AppConfig.URLs.PowerToysConfig
-    if ($ptUrl) {
-        try {
-            $ptZip = Join-Path $tempDir "PowerToys.zip"
-            $ptExtract = Join-Path $tempDir "PowerToys_Extracted"
-            if (Invoke-DownloadFile -Uri $ptUrl -OutFile $ptZip -MinimumBytes 1024) {
-                Expand-Archive -Path $ptZip -DestinationPath $ptExtract -Force
-                $ptDest = "$env:LOCALAPPDATA\Microsoft\PowerToys"
-                if (-not (Test-Path $ptDest)) { $null = New-Item -Path $ptDest -ItemType Directory -Force }
-                Copy-Item -Path "$ptExtract\*" -Destination $ptDest -Recurse -Force
-                Write-StyledMessage -Type Success -Text "✅ Configurazioni PowerToys deployate."
-            }
-        } catch {
-            Write-StyledMessage -Type Warning -Text "⚠️ Errore deploy configurazioni PowerToys: $($_.Exception.Message)"
-            $allOk = $false
-        }
-    }
-
-    $nsUrl = $script:AppConfig.URLs.NilesoftConfig
-    if ($nsUrl) {
-        try {
-            $nsZip = Join-Path $tempDir "NilesoftShell.zip"
-            $nsExtract = Join-Path $tempDir "NilesoftShell_Extracted"
-            if (Invoke-DownloadFile -Uri $nsUrl -OutFile $nsZip -MinimumBytes 1024) {
-                Expand-Archive -Path $nsZip -DestinationPath $nsExtract -Force
-                $nsDest = "$env:ProgramFiles\Nilesoft Shell"
-                if (-not (Test-Path $nsDest)) { $null = New-Item -Path $nsDest -ItemType Directory -Force }
-                Copy-Item -Path "$nsExtract\*" -Destination $nsDest -Recurse -Force
-                Write-StyledMessage -Type Success -Text "✅ Configurazione Nilesoft Shell deployata."
-            }
-        } catch {
-            Write-StyledMessage -Type Warning -Text "⚠️ Errore deploy configurazione Nilesoft Shell: $($_.Exception.Message)"
-            $allOk = $false
-        }
-    }
-
-    $psProfileUrl = $script:AppConfig.URLs.PowerShellProfile
-    if ($psProfileUrl) {
-        try {
-            $profileDir = Join-Path $env:USERPROFILE "Documents\PowerShell"
-            if (-not (Test-Path $profileDir)) { $null = New-Item -Path $profileDir -ItemType Directory -Force }
-            $targetProfile = Join-Path $profileDir "Microsoft.PowerShell_profile.ps1"
-            if (Install-RemoteFile -Url $psProfileUrl -Destination $targetProfile -MinimumBytes $script:AppConfig.MinProfileBytes -Backup) {
-                Write-StyledMessage -Type Success -Text "✅ Profilo PowerShell deployato."
-            }
-        } catch {
-            Write-StyledMessage -Type Warning -Text "⚠️ Errore deploy profilo PowerShell: $($_.Exception.Message)"
-            $allOk = $false
-        }
-    }
-
-    $themeUrl = if ($script:AppConfig.URLs.OhMyPoshThemeUrls.Count -gt 0) { $script:AppConfig.URLs.OhMyPoshThemeUrls[0] } else { $null }
-    if ($themeUrl) {
-        try {
-            $themesDir = Join-Path $env:USERPROFILE "Documents\PowerShell\Themes"
-            if (-not (Test-Path $themesDir)) { $null = New-Item -Path $themesDir -ItemType Directory -Force }
-            $themePath = Join-Path $themesDir "atomic.omp.json"
-            if (Invoke-DownloadFile -Uri $themeUrl -OutFile $themePath -MinimumBytes 512 -ContentValidator { param($candidatePath) $null = Get-Content -LiteralPath $candidatePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop }) {
-                Write-StyledMessage -Type Success -Text "✅ Tema Oh My Posh deployato."
-            }
-        } catch {
-            Write-StyledMessage -Type Warning -Text "⚠️ Errore deploy tema Oh My Posh: $($_.Exception.Message)"
-            $allOk = $false
-        }
-    }
-
-    $wtSettingsUrl = $script:AppConfig.URLs.WindowsTerminalSettings
-    if ($wtSettingsUrl) {
-        try {
-            $wtPackages = Get-ChildItem -Path "$env:LOCALAPPDATA\Packages" -Directory -Filter 'Microsoft.WindowsTerminal*' -ErrorAction SilentlyContinue
-            foreach ($wtPkg in $wtPackages) {
-                $settingsPath = Join-Path $wtPkg.FullName 'LocalState\settings.json'
-                if (Test-Path (Join-Path $wtPkg.FullName 'LocalState')) {
-                    if (Install-RemoteFile -Url $wtSettingsUrl -Destination $settingsPath -MinimumBytes 64 -Backup) {
-                        Write-StyledMessage -Type Success -Text "✅ Impostazioni Terminal deployate per $($wtPkg.Name)."
-                    }
-                }
-            }
-        } catch {
-            Write-StyledMessage -Type Warning -Text "⚠️ Errore deploy impostazioni Terminal: $($_.Exception.Message)"
-            $allOk = $false
-        }
-    }
-
-    Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
-    return New-StepResult -Success $allOk -Changed $allOk -Message 'Deploy asset personalizzati completato.'
-}
-
-function Set-ExplorerPersonalization {
-    <#
-    .SYNOPSIS
-    Personalizza File Explorer: mostra estensioni, dark mode, nasconde pubblicità Bing, etc.
-    #>
-    Write-StyledMessage -Type Info -Text "⚙️ Applicazione personalizzazioni File Explorer..."
-    try {
-        Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
-        Start-Sleep -Seconds 1
-        $explorerAdv = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
-        if (-not (Test-Path $explorerAdv)) { $null = New-Item -Path $explorerAdv -Force }
-        Set-ItemProperty -Path $explorerAdv -Name "Hidden" -Value 1 -Type DWord -Force
-        Set-ItemProperty -Path $explorerAdv -Name "HideFileExt" -Value 0 -Type DWord -Force
-        Set-ItemProperty -Path $explorerAdv -Name "UseCompactMode" -Value 1 -Type DWord -Force
-        Set-ItemProperty -Path $explorerAdv -Name "AutoCheckSelect" -Value 0 -Type DWord -Force
-        Set-ItemProperty -Path $explorerAdv -Name "ShowInfoTip" -Value 1 -Type DWord -Force
-        Set-ItemProperty -Path $explorerAdv -Name "ShowTaskViewButton" -Value 1 -Type DWord -Force
-        Set-ItemProperty -Path $explorerAdv -Name "ShowSyncProviderNotifications" -Value 0 -Type DWord -Force
-        Set-ItemProperty -Path $explorerAdv -Name "ShowCompColor" -Value 1 -Type DWord -Force
-        $explorerBase = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer"
-        Set-ItemProperty -Path $explorerBase -Name "ShowRecent" -Value 0 -Type DWord -Force
-        Set-ItemProperty -Path $explorerBase -Name "ShowFrequent" -Value 0 -Type DWord -Force
-        $bingSearch = "HKCU:\Software\Policies\Microsoft\Windows\Explorer"
-        if (-not (Test-Path $bingSearch)) { $null = New-Item -Path $bingSearch -Force }
-        Set-ItemProperty -Path $bingSearch -Name "DisableSearchBoxSuggestions" -Value 1 -Type DWord -Force
-        $personalize = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize"
-        Set-ItemProperty -Path $personalize -Name "AppsUseLightTheme" -Value 0 -Type DWord -Force
-        Set-ItemProperty -Path $personalize -Name "SystemUsesLightTheme" -Value 0 -Type DWord -Force
-        $crashControl = "HKLM:\System\CurrentControlSet\Control\CrashControl"
-        Set-ItemProperty -Path $crashControl -Name "DisplayParameters" -Value 1 -Type DWord -Force
-        $searchBox = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Search"
-        Set-ItemProperty -Path $searchBox -Name "SearchboxTaskbarMode" -Value 0 -Type DWord -Force
-        $systemPol = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"
-        Set-ItemProperty -Path $systemPol -Name "VerboseStatus" -Value 1 -Type DWord -Force
-        $desktopIcons = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel"
-        if (-not (Test-Path $desktopIcons)) { $null = New-Item -Path $desktopIcons -Force }
-        Set-ItemProperty -Path $desktopIcons -Name "{20D04FE0-3AEA-1069-A2D8-08002B30309D}" -Value 0 -Type DWord -Force
-        Set-ItemProperty -Path $desktopIcons -Name "{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}" -Value 0 -Type DWord -Force
-        Set-ItemProperty -Path $desktopIcons -Name "{645FF040-5081-101B-9F08-00AA002F954E}" -Value 0 -Type DWord -Force
-        Set-ItemProperty -Path $desktopIcons -Name "{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}" -Value 0 -Type DWord -Force
-        Write-StyledMessage -Type Success -Text "✅ Personalizzazioni File Explorer applicate."
-        return New-StepResult -Success $true -Changed $true -Message 'Personalizzazioni File Explorer applicate.'
-    } catch {
-        Write-StyledMessage -Type Warning -Text "⚠️ Errore durante l'applicazione delle chiavi di registro (Explorer): $($_.Exception.Message)"
-        return New-StepResult -Success $false -Message $_.Exception.Message
-    }
-}
-
-function Invoke-AdvancedTweaks {
-    <#
-    .SYNOPSIS
-    Tweak avanzati: blocca telemetria, OneDrive, Edge, Copilot, menu classico, IPv4, etc.
-    #>
-    Write-StyledMessage -Type Info -Text "🛠️ Esecuzione tweak avanzati di sistema (Copilot, IPv4, Menu Classico)..."
-    try {
-        $cloudContent = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent"
-        if (-not (Test-Path $cloudContent)) { $null = New-Item -Path $cloudContent -Force }
-        Set-ItemProperty -Path $cloudContent -Name "DisableWindowsConsumerFeatures" -Value 1 -Type DWord -Force
-        $taskbarDev = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings"
-        if (-not (Test-Path $taskbarDev)) { $null = New-Item -Path $taskbarDev -Force }
-        Set-ItemProperty -Path $taskbarDev -Name "TaskbarEndTask" -Value 1 -Type DWord -Force
-        New-Item -Path "HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32" -Force -Value "" | Out-Null
-        $tcpip6 = "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters"
-        Set-ItemProperty -Path $tcpip6 -Name "DisabledComponents" -Value 32 -Type DWord -Force
-        $edgeUpdate = "HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate"
-        if (-not (Test-Path $edgeUpdate)) { $null = New-Item -Path $edgeUpdate -Force }
-        Set-ItemProperty -Path $edgeUpdate -Name "CreateDesktopShortcutDefault" -Value 0 -Type DWord -Force
-        $edgePol = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"
-        if (-not (Test-Path $edgePol)) { $null = New-Item -Path $edgePol -Force }
-        Set-ItemProperty -Path $edgePol -Name "PersonalizationReportingEnabled" -Value 0 -Type DWord -Force
-        Set-ItemProperty -Path $edgePol -Name "ShowRecommendationsEnabled" -Value 0 -Type DWord -Force
-        Set-ItemProperty -Path $edgePol -Name "HideFirstRunExperience" -Value 1 -Type DWord -Force
-        Set-ItemProperty -Path $edgePol -Name "UserFeedbackAllowed" -Value 0 -Type DWord -Force
-        Set-ItemProperty -Path $edgePol -Name "ConfigureDoNotTrack" -Value 1 -Type DWord -Force
-        $winCopilot = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot"
-        if (-not (Test-Path $winCopilot)) { $null = New-Item -Path $winCopilot -Force }
-        Set-ItemProperty -Path $winCopilot -Name "TurnOffWindowsCopilot" -Value 1 -Type DWord -Force
-        $winCopilotCU = "HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot"
-        if (-not (Test-Path $winCopilotCU)) { $null = New-Item -Path $winCopilotCU -Force }
-        Set-ItemProperty -Path $winCopilotCU -Name "TurnOffWindowsCopilot" -Value 1 -Type DWord -Force
-        Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "ShowCopilotButton" -Value 0 -Type DWord -Force
-        try {
-            $svc = Get-Service -Name 'WSearch' -ErrorAction SilentlyContinue
-            if ($svc) {
-                try { Stop-Service -Name 'WSearch' -Force -ErrorAction SilentlyContinue } catch { }
-                try { Set-Service -Name 'WSearch' -StartupType Disabled -ErrorAction SilentlyContinue } catch { }
-                Write-StyledMessage -Type Success -Text "✅ Windows Search disabilitato."
-            }
-        } catch {
-            Write-StyledMessage -Type Warning -Text "⚠️ Impossibile disabilitare WSearch: $($_.Exception.Message)"
-        }
-        try {
-            $teamsNames = @('Microsoft.Teams.Free', 'MicrosoftTeams')
-            foreach ($n in $teamsNames) {
-                Get-AppxPackage -Name $n -AllUsers -ErrorAction SilentlyContinue | ForEach-Object {
-                    Remove-AppxPackage -Package $_.PackageFullName -ErrorAction SilentlyContinue *>$null
-                }
-                Get-AppxProvisionedPackage -Online | Where-Object { $_.DisplayName -eq $n } | ForEach-Object {
-                    Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -ErrorAction SilentlyContinue *>$null
-                }
-            }
-            Write-StyledMessage -Type Success -Text "✅ Microsoft Teams (Free) rimosso."
-        } catch {
-            Write-StyledMessage -Type Warning -Text "⚠️ Errore rimozione Teams Free: $($_.Exception.Message)"
-        }
-        try {
-            $copilotNamePatterns = @('Microsoft.Copilot', '*Copilot*')
-            foreach ($pat in $copilotNamePatterns) {
-                Get-AppxPackage -AllUsers -Name $pat -ErrorAction SilentlyContinue | ForEach-Object {
-                    Remove-AppxPackage -Package $_.PackageFullName -ErrorAction SilentlyContinue *>$null
-                }
-            }
-            Get-AppxProvisionedPackage -Online | Where-Object { $_.DisplayName -like '*Copilot*' } | ForEach-Object {
-                Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -ErrorAction SilentlyContinue *>$null
-            }
-            Write-StyledMessage -Type Success -Text "✅ Componenti Copilot rimossi."
-        } catch {
-            Write-StyledMessage -Type Warning -Text "⚠️ Errore disabilitazione Copilot: $($_.Exception.Message)"
-        }
-        try {
-            Remove-ShortcutsByNamePattern -NamePatterns @('*Copilot*') -AlsoRemoveFromTaskbarPins
-            Write-StyledMessage -Type Success -Text "✅ Collegamenti Copilot rimossi."
-        } catch {
-            Write-StyledMessage -Type Warning -Text "⚠️ Errore rimozione collegamenti Copilot: $($_.Exception.Message)"
-        }
-        try {
-            icacls $Env:OneDrive /deny "Administrators:(D,DC)" | Out-Null
-            Start-Process 'C:\Windows\System32\OneDriveSetup.exe' -ArgumentList '/uninstall' -Wait -ErrorAction SilentlyContinue
-            Stop-Process -Name FileCoAuth, Explorer -Force -ErrorAction SilentlyContinue
-            Remove-Item "$Env:LocalAppData\Microsoft\OneDrive" -Recurse -Force -ErrorAction SilentlyContinue
-            Remove-Item "C:\ProgramData\Microsoft OneDrive" -Recurse -Force -ErrorAction SilentlyContinue
-            icacls $Env:OneDrive /grant "Administrators:(D,DC)" | Out-Null
-            Set-Service -Name OneSyncSvc -StartupType Disabled -ErrorAction SilentlyContinue
-        } catch { }
-        Write-StyledMessage -Type Success -Text "✅ Tweak avanzati di sistema applicati."
-        return New-StepResult -Success $true -Changed $true -Message 'Tweak avanzati applicati.'
-    } catch {
-        Write-StyledMessage -Type Warning -Text "⚠️ Errore durante i tweak avanzati: $($_.Exception.Message)"
-        return New-StepResult -Success $false -Message $_.Exception.Message
-    }
-}
-
-function Restart-ExplorerSafe {
-    <#
-    .SYNOPSIS
-    Riavvia Explorer.exe in modo sicuro.
-    #>
-    Write-StyledMessage -Type Info -Text "🔄 Riavvio affidabile di Explorer.exe..."
-    try {
-        Get-Process -Name explorer -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-        Start-Sleep -Seconds 1
-        $started = $false
-        try {
-            Start-Process -FilePath "explorer.exe" -ErrorAction Stop | Out-Null
-            $started = $true
-        } catch { }
-        if (-not $started) {
-            try { Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "start", "explorer.exe" -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null } catch { }
-        }
-        $deadline = (Get-Date).AddSeconds(8)
-        while ((Get-Date) -lt $deadline) {
-            if (Get-Process -Name explorer -ErrorAction SilentlyContinue) {
-                Write-StyledMessage -Type Success -Text "✅ Explorer.exe riavviato correttamente."
-                return New-StepResult -Success $true -Changed $true -Message 'Explorer.exe riavviato.'
-            }
-            Start-Sleep -Milliseconds 400
-        }
-        Write-StyledMessage -Type Warning -Text "⚠️ Explorer.exe non risulta attivo dopo il riavvio."
-        return New-StepResult -Success $true -Changed $false -Message 'Explorer.exe riavvio tentato, stato incerto.'
-    } catch {
-        Write-StyledMessage -Type Warning -Text "⚠️ Errore riavvio Explorer.exe: $($_.Exception.Message)"
-        return New-StepResult -Success $false -Message $_.Exception.Message
     }
 }
