@@ -3011,7 +3011,7 @@ function Clear-ProgressLine {
                 return
             }
             $width = $rawUI.WindowSize.Width - 1
-            Write-Host "`r$(' ' * $width)`r" -NoNewline
+            return
         }
         catch {
             Write-Host "`r                                                                                `r" -NoNewline
@@ -5891,7 +5891,6 @@ function WinCleaner {
     }
     function Invoke-WinCleanerRule {
         param($Rule)
-        Clear-ProgressLine
         switch ($Rule.Type) {
             'File' { return Remove-FileItem -Rule $Rule }
             'Registry' { return Remove-RegistryItem -Rule $Rule }
@@ -6480,7 +6479,6 @@ function WinCleaner {
         $percent = [math]::Round(($currentRuleIndex / $totalRules) * 100)
         Write-ProgressUpdate -Activity (Get-SourceTextLoc 'toolText.ruleExecution') -Status (Get-SourceTextLoc $rule.NameKey) -Percent $percent -Icon '⚙️'
         $result = Invoke-WinCleanerRule -Rule $rule
-        Clear-ProgressLine
         if ($result) { $successCount++ }
         else { $errorCount++ }
     }
@@ -7793,7 +7791,6 @@ function GamingToolkit {
         }
         catch {
             Clear-ProgressLine
-            Clear-ProgressLine
             Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.exception01' -Args @($DisplayName, $($_.Exception.Message)))
             return @{ Success = $false }
         }
@@ -7881,7 +7878,6 @@ function GamingToolkit {
         Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.directxDownloaded')
         $result = Invoke-WithSpinner -Activity (Get-SourceTextLoc 'toolText.extra.directxInstallation') -Command $dxPath -TimeoutSeconds $timeout -LogContextKey "Gaming-DirectX"
         Clear-ProgressLine
-        Clear-ProgressLine
         if ($null -eq $result) {
             Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.directxProcessDidNotStartCorrectly')
         }
@@ -7902,7 +7898,6 @@ function GamingToolkit {
         }
     }
     catch {
-        Clear-ProgressLine
         Clear-ProgressLine
         Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.errorDuringDirectxInstallation0' -Args @($($_.Exception.Message)))
     }
@@ -7973,7 +7968,6 @@ function GamingToolkit {
             Start-Process @procParams
         } -TimeoutSeconds $timeout -UpdateInterval 700
         Clear-ProgressLine
-        Clear-ProgressLine
         if ($null -eq $result) {
             Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.battleNetProcessDidNotStartProperly')
         }
@@ -8001,7 +7995,6 @@ function GamingToolkit {
         }
     }
     catch {
-        Clear-ProgressLine
         Clear-ProgressLine
         Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.errorInstallingBattleNet0' -Args @($($_.Exception.Message)))
     }
