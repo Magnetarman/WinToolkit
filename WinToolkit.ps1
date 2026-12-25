@@ -816,6 +816,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.restoringWindowsUpdateRegistryKeys' = 'Restoring Windows Update registry keys.'
         'toolText.reverted0BakDllTo1Dll' = 'Reverted {0}_BAK.dll to {1}.dll.'
         'toolText.ruleExecution' = 'Rule execution'
+        'toolText.runspaceError0' = 'Runspace error: {0}'
         'toolText.runtimesCompleted' = 'Runtimes completed.'
         'toolText.safeModeConfigurationError0' = 'Safe Mode configuration error: {0}.'
         'toolText.safeModeConfiguredForNextBoot' = 'Safe mode configured for next boot.'
@@ -864,6 +865,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.theLogsFolder0WasNotFoundUnableToExport' = 'The logs folder ''{0}'' was not found. Unable to export.'
         'toolText.theSystemRequiresARebootToApplyAllChanges' = 'The system requires a reboot to apply all changes.'
         'toolText.thisOperationMayTakeAFewMinutes' = 'This operation may take a few minutes.'
+        'toolText.threadsConfigured0' = 'Configure threads: {0}'
         'toolText.tipSomeFilesMayBeRecreatedAfterReboot' = 'Tip: Some files may be recreated after reboot.'
         'toolText.totalSize0Mb' = 'Total size: {0} MB'
         'toolText.unableToActivatePlan' = 'Unable to activate plan.'
@@ -2112,6 +2114,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.restoringWindowsUpdateRegistryKeys' = 'Ripristino chiavi di registro Windows Update.'
         'toolText.reverted0BakDllTo1Dll' = 'Ripristinato {0}_BAK.dll a {1}.dll.'
         'toolText.ruleExecution' = 'Esecuzione regole'
+        'toolText.runspaceError0' = 'Errore runspace: {0}'
         'toolText.runtimesCompleted' = 'Runtime completati.'
         'toolText.safeModeConfigurationError0' = 'Errore configurazione Safe Mode: {0}.'
         'toolText.safeModeConfiguredForNextBoot' = 'Modalità provvisoria configurata per il prossimo avvio.'
@@ -2160,6 +2163,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'toolText.theLogsFolder0WasNotFoundUnableToExport' = 'La cartella dei log ''{0}'' non è stata trovata. Impossibile esportare.'
         'toolText.theSystemRequiresARebootToApplyAllChanges' = 'Il sistema necessita di un riavvio per applicare tutte le modifiche.'
         'toolText.thisOperationMayTakeAFewMinutes' = 'Questa operazione può richiedere alcuni minuti.'
+        'toolText.threadsConfigured0' = 'Thread configurati: {0}'
         'toolText.tipSomeFilesMayBeRecreatedAfterReboot' = 'Suggerimento: Alcuni file potrebbero essere ricreati dopo il riavvio.'
         'toolText.totalSize0Mb' = 'Dimensione totale: {0} MB'
         'toolText.unableToActivatePlan' = 'Impossibile attivare piano.'
@@ -6991,12 +6995,12 @@ function WinDeleteUserProfiles {
                 Write-ProfileCleanupMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.failedResidualFolder0' -Args @($($folder.Name)))
             }
             $results.Add([PSCustomObject]@{
-                Type     = 'ResidualFolder'
-                UserName = $folder.Name
-                Path     = $folder.Path
-                Success  = $success
-                Duration = $duration
-            }) | Out-Null
+                    Type     = 'ResidualFolder'
+                    UserName = $folder.Name
+                    Path     = $folder.Path
+                    Success  = $success
+                    Duration = $duration
+                }) | Out-Null
         }
         Write-ProgressUpdate -Activity (Get-SourceTextLoc 'toolText.extra.removingResidualFoldersInCUsers') -Status (Get-SourceTextLoc 'uiText.completed') -Percent 100 -Icon '✅'
         Clear-ProgressLine
