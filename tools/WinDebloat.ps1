@@ -99,8 +99,7 @@ function WinDebloat {
     function Deploy-CustomAssets {
         <#
         .SYNOPSIS
-            Deploys custom configuration assets: PowerToys, Nilesoft Shell, PowerShell profile,
-            Oh My Posh theme, and Windows Terminal settings.
+            Deploys custom configuration assets: PowerToys and Nilesoft Shell.
         #>
         Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.deployingCustomAssets')
         $tempDir = $script:AppConfig.Paths.Temp
@@ -143,53 +142,8 @@ function WinDebloat {
             }
         }
 
-        $psProfileUrl = $script:AppConfig.URLs.PowerShellProfile
-        if ($psProfileUrl) {
-            try {
-                $profileDir = Join-Path $env:USERPROFILE "Documents\PowerShell"
-                if (-not (Test-Path $profileDir)) { $null = New-Item -Path $profileDir -ItemType Directory -Force }
-                $targetProfile = Join-Path $profileDir "Microsoft.PowerShell_profile.ps1"
-                if (Install-RemoteFile -Url $psProfileUrl -Destination $targetProfile -MinimumBytes $script:AppConfig.MinProfileBytes -Backup) {
-                    Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.powerShellProfileDeployed')
-                }
-            } catch {
-                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDeployingPowerShellProfile' -Args @($_.Exception.Message))
-                $allOk = $false
-            }
-        }
 
-        $themeUrl = if ($script:AppConfig.URLs.OhMyPoshThemeUrls.Count -gt 0) { $script:AppConfig.URLs.OhMyPoshThemeUrls[0] } else { $null }
-        if ($themeUrl) {
-            try {
-                $themesDir = Join-Path $env:USERPROFILE "Documents\PowerShell\Themes"
-                if (-not (Test-Path $themesDir)) { $null = New-Item -Path $themesDir -ItemType Directory -Force }
-                $themePath = Join-Path $themesDir "atomic.omp.json"
-                if (Invoke-DownloadFile -Uri $themeUrl -OutFile $themePath -MinimumBytes 512 -ContentValidator { param($candidatePath) $null = Get-Content -LiteralPath $candidatePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop }) {
-                    Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.ohMyPoshThemeDeployed')
-                }
-            } catch {
-                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDeployingOhMyPoshTheme' -Args @($_.Exception.Message))
-                $allOk = $false
-            }
-        }
 
-        $wtSettingsUrl = $script:AppConfig.URLs.WindowsTerminalSettings
-        if ($wtSettingsUrl) {
-            try {
-                $wtPackages = Get-ChildItem -Path "$env:LOCALAPPDATA\Packages" -Directory -Filter 'Microsoft.WindowsTerminal*' -ErrorAction SilentlyContinue
-                foreach ($wtPkg in $wtPackages) {
-                    $settingsPath = Join-Path $wtPkg.FullName 'LocalState\settings.json'
-                    if (Test-Path (Join-Path $wtPkg.FullName 'LocalState')) {
-                        if (Install-RemoteFile -Url $wtSettingsUrl -Destination $settingsPath -MinimumBytes 64 -Backup) {
-                            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.terminalSettingsDeployedFor' -Args @($wtPkg.Name))
-                        }
-                    }
-                }
-            } catch {
-                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDeployingTerminalSettings' -Args @($_.Exception.Message))
-                $allOk = $false
-            }
-        }
 
         Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
         return New-StepResult -Success $allOk -Changed $allOk -Message (Get-SourceTextLoc 'toolText.customAssetDeploymentCompleted')
@@ -239,6 +193,11 @@ function WinDebloat {
             Set-ItemProperty -Path $desktopIcons -Name "{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}" -Value 0 -Type DWord -Force
             Set-ItemProperty -Path $desktopIcons -Name "{645FF040-5081-101B-9F08-00AA002F954E}" -Value 0 -Type DWord -Force
             Set-ItemProperty -Path $desktopIcons -Name "{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}" -Value 0 -Type DWord -Force
+            Set-ItemProperty -Path $explorerAdv -Name "ShowLibrariesOnTaskbar" -Value 1 -Type DWord -Force
+            try {
+                Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue
+                Enable-NetFirewallRule -DisplayGroup "File and Printer Sharing" -ErrorAction SilentlyContinue
+            } catch { }
             Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.fileExplorerPersonalizationsApplied')
             return New-StepResult -Success $true -Changed $true -Message (Get-SourceTextLoc 'toolText.fileExplorerPersonalizationsApplied')
         } catch {
