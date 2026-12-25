@@ -631,6 +631,7 @@ function WinDeleteUserProfiles {
                 Write-ProfileCleanupProgress -Progress $profileCleanupProgress -Removed:$result.Success
             }
 
+            Write-ProgressUpdate -Activity (Get-SourceTextLoc 'toolText.extra.removingRegisteredProfiles') -Status (Get-SourceTextLoc 'uiText.completed') -Percent 100 -Icon '✅'
             return $results
         }
         finally {
@@ -716,6 +717,7 @@ function WinDeleteUserProfiles {
 
                 $folderPath = $folder.Path
 
+                # Retry with ownership and access repaired when normal filesystem deletion fails.
                 try {
                     # Literal paths preserve folder names containing wildcard characters during deletion.
                     Remove-Item -LiteralPath $folderPath -Force -Recurse -ErrorAction Stop -Confirm:$false

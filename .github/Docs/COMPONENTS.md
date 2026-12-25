@@ -201,6 +201,15 @@ they hold in `C:\Users`. It is a three-phase cleanup:
 - failed profile removal or remaining CIM/registry profile entries prevent account deletion;
 - account cleanup stops if profile, logon, or service discovery fails.
 
+**Output and logging**
+
+- Every permanent message goes through `Write-ProfileCleanupMessage`, which clears any active
+  progress line and then delegates to `Write-StyledMessage` (console + structured log). Do not add
+  a parallel `Write-ToolkitLog` call for the same event: it would duplicate the log entry.
+- Target tables are rendered with `Write-ProfileCleanupTable`, so the console and the log always
+  contain the same complete rows.
+- `Write-Host ''` is used only for blank spacing between sections.
+
 | Parameter | Default | Effect |
 |-----------|---------|--------|
 | `-MinimumProfileAgeDays` | `0` | Only remove profiles unused for at least N days; profile-less accounts require a known logon older than N days |

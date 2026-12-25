@@ -43,7 +43,7 @@ function VideoDriverReinstall {
     try {
         Write-StyledMessage -Type 'Warning' -Text ("🔧 " + (Get-SourceTextLoc 'toolText.startingVideoDriverReinstallationRepairProcedure'))
         Set-BlockWindowsUpdateDrivers
-        
+
         Write-StyledMessage -Type 'Info' -Text ("📥 " + (Get-SourceTextLoc 'toolText.preparingToDownloadTheNecessaryTools'))
         # Download e estrazione DDU
         $dduZipPath = Join-Path $driverToolsPath "DDU.zip"

@@ -180,6 +180,27 @@ jobs:
             exit 1
           }
 
+      - name: Check for trailing whitespace
+        shell: pwsh
+        run: |
+          # PSScriptAnalyzer does not reliably flag whitespace-only lines, so guard
+          # explicitly: trailing whitespace breaks the console/log table layout.
+          $folders = @('tools', 'wintoolkit-modules') | Where-Object { Test-Path -LiteralPath $_ }
+          $offenders = @()
+          foreach ($folder in $folders) {
+            foreach ($file in Get-ChildItem -Path $folder -Filter '*.ps1' -File) {
+              $n = 0
+              foreach ($line in Get-Content -LiteralPath $file.FullName) {
+                $n++
+                if ($line -match '\s+$') { $offenders += "$($file.Name):$n" }
+              }
+            }
+          }
+          if ($offenders.Count -gt 0) {
+            Write-Host "::error::Trailing whitespace found: $($offenders -join ', ')"
+            exit 1
+          }
+
       - name: Validate tools syntax
         uses: ./.github/actions/validate-syntax
         with:

@@ -77,6 +77,99 @@ Describe 'Build Pipeline — Source Consistency' {
         $code = Get-Content -Raw -Path $script:CompilerPath
         $code | Should -Match '\[switch\]\$Minify'
     }
+
+    It 'Source files must not contain trailing whitespace' {
+        $folders = @($script:ToolFolder, (Join-Path $script:RepoRoot 'wintoolkit-modules'))
+        $offenders = @()
+        foreach ($folder in $folders) {
+            if (-not (Test-Path -LiteralPath $folder)) { continue }
+            foreach ($file in Get-ChildItem -Path $folder -Filter '*.ps1' -File) {
+                $lineNumber = 0
+                foreach ($line in Get-Content -LiteralPath $file.FullName) {
+                    $lineNumber++
+                    if ($line -match '\s+$') { $offenders += "$($file.Name):$lineNumber" }
+                }
+            }
+        }
+        $offenders | Should -BeNullOrEmpty `
+            -Because 'trailing whitespace fails PSScriptAnalyzer PSAvoidTrailingWhitespace and can break the console/log table layout'
+    }
+}
+
+Describe 'Build Pipeline — Entry Function Injection' {
+
+    It 'runs the tool body with <Scenario>, Minify=<Minify>' -ForEach $(
+        $cases = @(
+            @{ Scenario = 'leading line comments'; Source = @'
+# This comment must not hide the entry function.
+function WinDeleteUserProfiles {
+    [CmdletBinding()]
+    param([string]$Probe)
+    Start-ToolkitSession
+    "executed:$Probe"
+}
+'@ },
+            @{ Scenario = 'block comments and a multiline declaration'; Source = @'
+<# Leading help with braces: { } #>
+function WinDeleteUserProfiles
+{
+    [CmdletBinding()]
+    param([string]$Probe)
+    Start-ToolkitSession
+    "executed:$Probe"
+}
+# Trailing comment with braces: } {
+'@ },
+            @{ Scenario = 'an uncommented declaration'; Source = @'
+function WinDeleteUserProfiles {
+    [CmdletBinding()]
+    param([string]$Probe)
+    Start-ToolkitSession
+    "executed:$Probe"
+}
+'@ },
+            @{ Scenario = 'an unwrapped script body'; Source = @'
+[CmdletBinding()]
+param([string]$Probe)
+Start-ToolkitSession
+"executed:$Probe"
+'@ }
+        )
+        foreach ($case in $cases) {
+            foreach ($minify in @($false, $true)) {
+                @{ Scenario = $case.Scenario; Source = $case.Source; Minify = $minify }
+            }
+        }
+    ) {
+        $fixtureRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString())
+        $fixtureTools = New-Item -Path (Join-Path $fixtureRoot 'tools') -ItemType Directory -Force
+        $fixtureModules = New-Item -Path (Join-Path $fixtureRoot 'wintoolkit-modules') -ItemType Directory -Force
+        $fixtureCompiler = Join-Path $fixtureRoot 'compiler.ps1'
+        Copy-Item -LiteralPath $script:CompilerPath -Destination $fixtureCompiler
+        Set-Content -LiteralPath (Join-Path $fixtureTools.FullName 'WinDeleteUserProfiles.ps1') -Value $Source -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path $fixtureModules.FullName '00-Fixture.ps1') -Value 'function Start-ToolkitSession {}' -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path $fixtureModules.FullName '01-Placeholder.ps1') -Value 'function WinDeleteUserProfiles {}' -Encoding UTF8
+
+        & $fixtureCompiler -Minify:$Minify 6>$null
+        $LASTEXITCODE | Should -Be 0
+        $outputPath = Join-Path $fixtureRoot 'WinToolkit.ps1'
+        $errors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($outputPath, [ref]$null, [ref]$errors)
+        $errors.Count | Should -Be 0
+        $entryFunctions = @($ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'WinDeleteUserProfiles'
+        }, $true))
+        $entryFunctions | Should -HaveCount 1
+
+        . $outputPath
+        @(WinDeleteUserProfiles -Probe 'regression') | Should -Be @('executed:regression')
+        if (-not $Minify -and $Scenario -eq 'block comments and a multiline declaration') {
+            $compiledSource = Get-Content -LiteralPath $outputPath -Raw
+            $compiledSource | Should -Match 'Leading help with braces'
+            $compiledSource | Should -Match 'Trailing comment with braces'
+        }
+    }
 }
 
 Describe 'Build Pipeline — Entry Function Injection' {

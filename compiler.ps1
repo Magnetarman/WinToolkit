@@ -249,7 +249,7 @@ foreach ($file in $toolFiles) {
                 $braceCount = 1 + ($restOfLine.ToCharArray() | Where-Object { $_ -eq '{' }).Count - ($restOfLine.ToCharArray() | Where-Object { $_ -eq '}' }).Count
                 if ($braceCount -eq 0) { $endIndex = $i; break }
                 
-                # Cerca la fine scorrendo le righe del template
+                # Search for the end by scanning the template lines
                 for ($j = $i + 1; $j -lt $templateLines.Count; $j++) {
                     $currentLine = $templateLines[$j]
                     $braceCount += ($currentLine.ToCharArray() | Where-Object { $_ -eq '{' }).Count - ($currentLine.ToCharArray() | Where-Object { $_ -eq '}' }).Count
@@ -264,13 +264,13 @@ foreach ($file in $toolFiles) {
             $newLines = @()
             if ($startIndex -gt 0) { $newLines += $templateLines[0..($startIndex - 1)] }
             
-            # --- LOGICA DI DE-INCAPSULAMENTO (UNWRAP) ---
+            # --- UNWRAP LOGIC ---
             # If the tool file already includes the declaration 'function <name> { ... }', we remove it
             # to avoid double nesting (catastrophic).
             $processedFileLines = $fileLines
             
             if ($fileLines.Count -gt 0) {
-                # Trova il primo indice con contenuto significativo
+                # Find the first index with meaningful content
                 # The AST ignores leading comments and identifies the actual function body.
                 $sourceText = $fileLines -join "`n"
                 $parseErrors = $null

@@ -39,7 +39,7 @@ function AutoVideoDriverInstall {
     try {
         Write-StyledMessage -Type 'Info' -Text ("🚀 " + (Get-SourceTextLoc 'toolText.startingAutomaticVideoDriverInstallation'))
         Set-BlockWindowsUpdateDrivers
-        
+
         Write-StyledMessage -Type 'Info' -Text ("🔍 " + (Get-SourceTextLoc 'toolText.detectingGpuConfiguration'))
         $gpuAnalysis = VcardAnalizer
         $gpuManufacturer = $gpuAnalysis.PrimaryManufacturer
