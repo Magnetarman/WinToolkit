@@ -214,12 +214,10 @@ function WinDebloat {
             Get-Process -Name explorer -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 1
             $started = $false
-            try {
-                Start-Process -FilePath "explorer.exe" -ErrorAction Stop | Out-Null
-                $started = $true
-            } catch { }
+            Start-Process -FilePath "explorer.exe" -ErrorAction SilentlyContinue | Out-Null
+            if ($?) { $started = $true }
             if (-not $started) {
-                try { Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "start", "explorer.exe" -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null } catch { }
+                Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "start", "explorer.exe" -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null
             }
             $deadline = (Get-Date).AddSeconds(8)
             while ((Get-Date) -lt $deadline) {
