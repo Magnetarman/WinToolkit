@@ -194,10 +194,8 @@ function WinDebloat {
             Set-ItemProperty -Path $desktopIcons -Name "{645FF040-5081-101B-9F08-00AA002F954E}" -Value 0 -Type DWord -Force
             Set-ItemProperty -Path $desktopIcons -Name "{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}" -Value 0 -Type DWord -Force
             Set-ItemProperty -Path $explorerAdv -Name "ShowLibrariesOnTaskbar" -Value 1 -Type DWord -Force
-            try {
-                Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue
-                Enable-NetFirewallRule -DisplayGroup "File and Printer Sharing" -ErrorAction SilentlyContinue
-            } catch { }
+            Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue
+            Enable-NetFirewallRule -DisplayGroup "File and Printer Sharing" -ErrorAction SilentlyContinue
             Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.fileExplorerPersonalizationsApplied')
             return New-StepResult -Success $true -Changed $true -Message (Get-SourceTextLoc 'toolText.fileExplorerPersonalizationsApplied')
         } catch {
