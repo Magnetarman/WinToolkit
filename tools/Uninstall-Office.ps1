@@ -161,25 +161,11 @@ function Uninstall-Office {
             }
 
             Write-StyledMessage -Type 'Info' -Text ("🖥️ " + (Get-SourceTextLoc 'toolText.removingOfficeLinks'))
-            $shortcutsRemoved = 0
-            foreach ($desktopPath in @(
-                $AppConfig.Paths.Desktop,
-                "$env:PUBLIC\Desktop",
-                "$env:APPDATA\Microsoft\Windows\Start Menu\Programs",
-                "$env:ALLUSERSPROFILE\Microsoft\Windows\Start Menu\Programs"
-            )) {
-                if (Test-Path $desktopPath) {
-                    foreach ($shortcut in @(
-                        "Microsoft Word*.lnk", "Microsoft Excel*.lnk", "Microsoft PowerPoint*.lnk",
-                        "Microsoft Outlook*.lnk", "Microsoft OneNote*.lnk", "Microsoft Access*.lnk",
-                        "Office*.lnk", "Word*.lnk", "Excel*.lnk", "PowerPoint*.lnk", "Outlook*.lnk"
-                    )) {
-                        foreach ($file in (Get-ChildItem -Path $desktopPath -Filter $shortcut -Recurse -ErrorAction SilentlyContinue)) {
-                            if (Remove-ItemSafely -Path $file.FullName) { $shortcutsRemoved++ }
-                        }
-                    }
-                }
-            }
+            $shortcutsRemoved = Remove-ShortcutsByNamePattern -NamePatterns @(
+                "Microsoft Word*.lnk", "Microsoft Excel*.lnk", "Microsoft PowerPoint*.lnk",
+                "Microsoft Outlook*.lnk", "Microsoft OneNote*.lnk", "Microsoft Access*.lnk",
+                "Office*.lnk", "Word*.lnk", "Excel*.lnk", "PowerPoint*.lnk", "Outlook*.lnk"
+            )
             if ($shortcutsRemoved -gt 0) { Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.0OfficeLinksRemoved' -Args @($shortcutsRemoved)) }
 
             Write-StyledMessage -Type 'Info' -Text ("💽 " + (Get-SourceTextLoc 'toolText.officeResidueCleaning'))
