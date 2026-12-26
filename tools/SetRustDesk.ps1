@@ -107,8 +107,10 @@
                 foreach ($fileName in $map.Files.Keys) {
                     $url = $map.Files[$fileName]
                     $filePath = Join-Path $targetDir $fileName
-                    Write-StyledMessage -Type 'Progress' -Text "Download $fileName"
-                    Invoke-WebRequest -Uri $url -OutFile $filePath -UseBasicParsing -ErrorAction Stop
+                    # Riutilizzo della funzione globale di download con retry e progress bar
+                    if (-not (Invoke-ToolkitDownload -Uri $url -OutputPath $filePath -Description "$fileName")) {
+                        throw "Errore download $fileName"
+                    }
                 }
             } catch { Write-StyledMessage -Type 'Error' -Text "Errore durante l'iniezione in $targetDir : $($_.Exception.Message)" }
         }
