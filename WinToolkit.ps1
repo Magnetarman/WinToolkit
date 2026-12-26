@@ -5824,7 +5824,8 @@ function WinDebloat {
                 Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDeployingNilesoftShellConfig' -Args @($_.Exception.Message))
                 $allOk = $false
             }
-        }\n\n        Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
         return New-StepResult -Success $allOk -Changed $allOk -Message (Get-SourceTextLoc 'toolText.customAssetDeploymentCompleted')
     }
     function Set-ExplorerPersonalization {
