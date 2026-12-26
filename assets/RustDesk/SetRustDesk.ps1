@@ -33,12 +33,13 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
 
 $ErrorActionPreference = 'Stop'
 $Host.UI.RawUI.WindowTitle = "Set RustDesk By MagnetarMan"
-$ToolkitVersion = "1.1.5"
+$ToolkitVersion = "2.0.0"
 
 $UserPath = "$env:APPDATA\RustDesk\config"
 $SystemPath = "C:\Windows\ServiceProfiles\LocalService\AppData\Roaming\RustDesk\config"
 $RustDeskInstaller = "$env:LOCALAPPDATA\WinToolkit\rustdesk\rustdesk-installer.msi"
 $RustDeskReleaseAPI = "https://api.github.com/repos/rustdesk/rustdesk/releases/latest"
+$RustDeskConfigBase = "https://raw.githubusercontent.com/Magnetarman/WinToolkit/refs/heads/main/assets/RustDesk"
 
 $Global:MsgStyles = @{
     Success  = @{ Icon = '✅'; Color = 'Green' }
