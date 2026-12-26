@@ -61,6 +61,24 @@ WSManStackVersion       : $wsManVer
 }
 
 
+function Clean-LogText {
+    <#
+    .SYNOPSIS
+        Rimuove caratteri sporchi e di controllo da una stringa destinata al log.
+        Normalizza i a capo, rimuove byte nulli (output UTF-16 di sfc/dism/console)
+        e collassa righe vuote consecutive per un output leggibile.
+    #>
+    param([string]$Text)
+    if ([string]::IsNullOrEmpty($Text)) { return $Text }
+    $text = $text -replace '\x00', ''
+    $text = $text -replace '\r\n', "`n"
+    $text = $text -replace '\r', "`n"
+    $text = $text -replace "`n{2,}", "`n"
+    $text = ($text -split "`n" | ForEach-Object { $_.TrimEnd() }) -join "`n"
+    return $text.Trim()
+}
+
+
 function Write-ToolkitLog {
     <#
     .SYNOPSIS
@@ -78,6 +96,7 @@ function Write-ToolkitLog {
     $ts = Get-Date -Format "HH:mm:ss"
     $clean = $Message -replace '^\s+', ''
     $clean = $clean -replace '\x1B\[[0-9;]*[a-zA-Z]', ''
+    $clean = Clean-LogText -Text $clean
     # Console styles are emitted separately; preserve Unicode account names and paths in UTF-8 logs.
     # Removing symbols or surrogate pairs would corrupt valid values inside the message.
     $line = "[$ts] [$Level] $clean"
