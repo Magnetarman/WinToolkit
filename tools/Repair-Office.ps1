@@ -20,20 +20,12 @@ function Repair-Office {
         Stop-OfficeProcesses
 
         Write-StyledMessage -Type 'Info' -Text ("🧹 " + (Get-SourceTextLoc 'toolText.officeCacheCleaner'))
-        $cleanedCount = 0
-        foreach ($cache in @(
-            "$env:LOCALAPPDATA\Microsoft\Office\16.0\Lync\Lync.cache",
-            "$env:LOCALAPPDATA\Microsoft\Office\16.0\OfficeFileCache"
-        )) {
-            if (Remove-ItemSafely -Path $cache -Recurse) { $cleanedCount++ }
-        }
+        $cleanedCount = Clear-OfficeCache
         if ($cleanedCount -gt 0) { Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.0DeletedCaches' -Args @($cleanedCount)) }
 
-        $officeClient64 = "${env:ProgramFiles}\Common Files\microsoft shared\ClickToRun\OfficeClickToRun.exe"
-        $officeClient32 = "${env:ProgramFiles(x86)}\Common Files\microsoft shared\ClickToRun\OfficeClickToRun.exe"
-        $officeClient = if (Test-Path $officeClient64) { $officeClient64 } else { $officeClient32 }
+        $officeClient = Get-OfficeExecutablePath -RelativePath 'Common Files\microsoft shared\ClickToRun\OfficeClickToRun.exe'
 
-        if (-not (Test-Path $officeClient)) {
+        if (-not $officeClient) {
             Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.officeclicktorunExeNotFoundOfficeMayNotBeInstalled')
             return
         }

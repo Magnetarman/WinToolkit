@@ -240,7 +240,6 @@ function WinCleaner {
 
     function Invoke-WinCleanerRule {
         param($Rule)
-        Clear-ProgressLine
         switch ($Rule.Type) {
             'File' { return Remove-FileItem -Rule $Rule }
             'Registry' { return Remove-RegistryItem -Rule $Rule }
@@ -930,8 +929,6 @@ function WinCleaner {
         Write-ProgressUpdate -Activity (Get-SourceTextLoc 'toolText.ruleExecution') -Status (Get-SourceTextLoc $rule.NameKey) -Percent $percent -Icon '⚙️'
 
         $result = Invoke-WinCleanerRule -Rule $rule
-
-        Clear-ProgressLine
 
         if ($result) { $successCount++ }
         else { $errorCount++ }
