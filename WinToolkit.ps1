@@ -3242,7 +3242,64 @@ function Show-ConsoleTable {
         }
         Write-Host $line -ForegroundColor $rowColor
     }
-    Write-Host $sep -ForegroundColor DarkGray
+        Write-Host $sep -ForegroundColor DarkGray
+}
+function Remove-ShortcutsByNamePattern {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string[]]$NamePatterns,
+        [switch]$AlsoRemoveFromTaskbarPins
+    )
+    $removedCount = 0
+    $locations = @(
+        "$env:USERPROFILE\Desktop",
+        "$env:PUBLIC\Desktop",
+        "$env:APPDATA\Microsoft\Windows\Start Menu\Programs",
+        "$env:PROGRAMDATA\Microsoft\Windows\Start Menu\Programs",
+        "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup",
+        "$env:PROGRAMDATA\Microsoft\Windows\Start Menu\Programs\Startup"
+    )
+    foreach ($location in $locations) {
+        if (-not (Test-Path $location)) { continue }
+        foreach ($pattern in $NamePatterns) {
+            Get-ChildItem -Path $location -Filter "*.lnk" -Recurse -ErrorAction SilentlyContinue | Where-Object {
+                $_.Name -like $pattern
+            } | ForEach-Object {
+                try { Remove-Item -Path $_.FullName -Force -ErrorAction Stop; $removedCount++ } catch {
+                    Write-Warning "wintoolkit-modules\20-Module.UI.ps1, Remove-ShortcutsByNamePattern: $($_.Exception.Message)"
+                }
+            }
+        }
+    }
+    if ($AlsoRemoveFromTaskbarPins) {
+        $taskbarKeys = @(
+            "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband"
+        )
+        foreach ($keyPath in $taskbarKeys) {
+            if (-not (Test-Path $keyPath)) { continue }
+            try {
+                $values = Get-ItemProperty -Path $keyPath -ErrorAction SilentlyContinue
+                if ($values) {
+                    foreach ($prop in $values.PSObject.Properties) {
+                        $propName = $prop.Name
+                        $propValue = $prop.Value
+                        if ($propValue -is [string]) {
+                            foreach ($pattern in $NamePatterns) {
+                                if ($propValue -like $pattern) {
+                                    try { Remove-ItemProperty -Path $keyPath -Name $propName -Force -ErrorAction Stop; $removedCount++ } catch {
+                                        Write-Warning "wintoolkit-modules\20-Module.UI.ps1, Remove-ShortcutsByNamePattern (taskbar): $($_.Exception.Message)"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch {
+                Write-Warning "wintoolkit-modules\20-Module.UI.ps1, Remove-ShortcutsByNamePattern (taskbar): $($_.Exception.Message)"
+            }
+        }
+    }
+    return $removedCount
 }
 function Start-ToolkitLog {
     param([string]$ToolName)
@@ -3899,6 +3956,28 @@ function Get-WingetExecutable {
         if (Test-Path $exe) { return $exe }
     }
     return "winget"
+}
+function Set-BlockWindowsUpdateDrivers {
+    [CmdletBinding()]
+    param([string]$LogContextKey = 'Video-GPUpdate')
+    Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.blockingAutomaticDriversFromWindowsUpdate')
+    try {
+        Set-RegistryValue -Path $AppConfig.Registry.WindowsUpdatePolicies -Name "ExcludeWUDriversInQualityUpdate" -Value 1
+        Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.driverWuLockSet')
+        $gpupdateResult = Invoke-WithSpinner -Activity (Get-SourceTextLoc 'toolText.extra.groupPolicyUpdateMayTake12Minutes') -Command 'gpupdate.exe' -Arguments '/force' -LogContextKey $LogContextKey -TimeoutSeconds 180
+        if ($gpupdateResult -and $gpupdateResult.ExitCode -eq 0) {
+            Write-StyledMessage -Type 'Success' -Text ((Get-SourceTextLoc 'toolText.updatedGroupPolicy'))
+        }
+        elseif ($gpupdateResult) {
+            Write-StyledMessage -Type 'Warning' -Text ((Get-SourceTextLoc 'toolText.gpupdateCompletedWithCode0IContinueAnyway' -Args @($($gpupdateResult.ExitCode))))
+        }
+        else {
+            Write-StyledMessage -Type 'Warning' -Text ((Get-SourceTextLoc 'toolText.gpupdateDidNotRespondIContinueAnyway'))
+        }
+    }
+    catch {
+        Write-StyledMessage -Type 'Warning' -Text ((Get-SourceTextLoc 'toolText.driverWuBlockError0IContinueAnyway' -Args @($($_.Exception.Message))))
+    }
 }
 function Start-AppxSilentProcess {
     param(
@@ -5443,14 +5522,7 @@ function WinReinstallStore {
                             Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.autostart0RemovedFromRegistry' -Args @($runName))
                         }
                     }
-                    $startupFolder = [Environment]::GetFolderPath('Startup')
-                    foreach ($lnkName in @('UniGetUI.lnk', 'WingetUI.lnk', 'UniGet UI.lnk')) {
-                        $lnkPath = Join-Path $startupFolder $lnkName
-                        if (Test-Path $lnkPath) {
-                            Remove-Item $lnkPath -Force -ErrorAction SilentlyContinue *>$null
-                            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.autostartLink0Removed' -Args @($lnkName))
-                        }
-                    }
+                    Remove-ShortcutsByNamePattern -NamePatterns @('UniGetUI.lnk', 'WingetUI.lnk', 'UniGet UI.lnk')
                 }
                 catch {
                     Write-Warning "tools\WinReinstallStore.ps1, Install-UniGetUI: $($_.Exception.Message)"
@@ -5824,7 +5896,8 @@ function WinDebloat {
                 Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.errorDeployingNilesoftShellConfig' -Args @($_.Exception.Message))
                 $allOk = $false
             }
-        }\n\n        Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
         return New-StepResult -Success $allOk -Changed $allOk -Message (Get-SourceTextLoc 'toolText.customAssetDeploymentCompleted')
     }
     function Set-ExplorerPersonalization {
@@ -7430,18 +7503,6 @@ function Install-Office {
     )
     Start-ToolkitSession -ToolName "OfficeInstall" -SubTitle (Get-SourceTextLoc 'script.Install-Office')
     $tempDir = $AppConfig.Paths.OfficeTemp
-    function Set-OfficePostConfig {
-        Write-StyledMessage -Type 'Info' -Text ("⚙️ " + (Get-SourceTextLoc 'toolText.officePostInstallationConfiguration'))
-        foreach ($reg in @(
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common";          Name = "sendtelemetry";         Value = 0 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "disconnectedstate";     Value = 1 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "usercontentdisabled";   Value = 1 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "downloadcontentdisabled"; Value = 1 },
-            @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common";          Name = "sendtelemetry";         Value = 0 }
-        )) { Set-RegistryValue -Path $reg.Path -Name $reg.Name -Value $reg.Value }
-        Set-RegistryValue -Path "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\General" -Name "ShownOptIn" -Value 1
-        Write-StyledMessage -Type 'Success' -Text ((Get-SourceTextLoc 'toolText.telemetryAndPrivacyOfficeDisabled'))
-    }
     try {
         Write-StyledMessage -Type 'Info' -Text ("🏢 " + (Get-SourceTextLoc 'toolText.startingOfficeBasicInstallation'))
         if (-not (Test-Path $tempDir)) {
@@ -7491,22 +7552,10 @@ function Repair-Office {
         [switch]$SuppressIndividualReboot
     )
     Start-ToolkitSession -ToolName "OfficeRepair" -SubTitle (Get-SourceTextLoc 'script.Repair-Office')
-    function Set-OfficePostConfig {
-        Write-StyledMessage -Type 'Info' -Text ("⚙️ " + (Get-SourceTextLoc 'toolText.officePostRepairSetup'))
-        foreach ($reg in @(
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common";          Name = "sendtelemetry";           Value = 0 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "disconnectedstate";       Value = 1 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "usercontentdisabled";     Value = 1 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "downloadcontentdisabled"; Value = 1 },
-            @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common";          Name = "sendtelemetry";           Value = 0 }
-        )) { Set-RegistryValue -Path $reg.Path -Name $reg.Name -Value $reg.Value }
-        Set-RegistryValue -Path "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\General" -Name "ShownOptIn" -Value 1
-        Write-StyledMessage -Type 'Success' -Text ((Get-SourceTextLoc 'toolText.telemetryAndPrivacyOfficeDisabled'))
-    }
     $needsReboot = $false
     try {
         Write-StyledMessage -Type 'Info' -Text ("🔧 " + (Get-SourceTextLoc 'toolText.startingOfficeRepair'))
-        Stop-ToolkitProcesses -ProcessNames @('winword', 'excel', 'powerpnt', 'outlook', 'onenote', 'msaccess', 'visio', 'lync')
+        Stop-OfficeProcesses
         Write-StyledMessage -Type 'Info' -Text ("🧹 " + (Get-SourceTextLoc 'toolText.officeCacheCleaner'))
         $cleanedCount = 0
         foreach ($cache in @(
@@ -7698,25 +7747,11 @@ function Uninstall-Office {
                 Write-Warning "tools\Uninstall-Office.ps1, Remove-OfficeDirectly 6: $($_.Exception.Message)"
             }
             Write-StyledMessage -Type 'Info' -Text ("🖥️ " + (Get-SourceTextLoc 'toolText.removingOfficeLinks'))
-            $shortcutsRemoved = 0
-            foreach ($desktopPath in @(
-                $AppConfig.Paths.Desktop,
-                "$env:PUBLIC\Desktop",
-                "$env:APPDATA\Microsoft\Windows\Start Menu\Programs",
-                "$env:ALLUSERSPROFILE\Microsoft\Windows\Start Menu\Programs"
-            )) {
-                if (Test-Path $desktopPath) {
-                    foreach ($shortcut in @(
-                        "Microsoft Word*.lnk", "Microsoft Excel*.lnk", "Microsoft PowerPoint*.lnk",
-                        "Microsoft Outlook*.lnk", "Microsoft OneNote*.lnk", "Microsoft Access*.lnk",
-                        "Office*.lnk", "Word*.lnk", "Excel*.lnk", "PowerPoint*.lnk", "Outlook*.lnk"
-                    )) {
-                        foreach ($file in (Get-ChildItem -Path $desktopPath -Filter $shortcut -Recurse -ErrorAction SilentlyContinue)) {
-                            if (Remove-ItemSafely -Path $file.FullName) { $shortcutsRemoved++ }
-                        }
-                    }
-                }
-            }
+            $shortcutsRemoved = Remove-ShortcutsByNamePattern -NamePatterns @(
+                "Microsoft Word*.lnk", "Microsoft Excel*.lnk", "Microsoft PowerPoint*.lnk",
+                "Microsoft Outlook*.lnk", "Microsoft OneNote*.lnk", "Microsoft Access*.lnk",
+                "Office*.lnk", "Word*.lnk", "Excel*.lnk", "PowerPoint*.lnk", "Outlook*.lnk"
+            )
             if ($shortcutsRemoved -gt 0) { Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.0OfficeLinksRemoved' -Args @($shortcutsRemoved)) }
             Write-StyledMessage -Type 'Info' -Text ("💽 " + (Get-SourceTextLoc 'toolText.officeResidueCleaning'))
             $null = Remove-ItemsSilently -Paths @(
@@ -7803,7 +7838,7 @@ function Uninstall-Office {
     $needsReboot = $false
     try {
         Write-StyledMessage -Type 'Warning' -Text ("🗑️ " + (Get-SourceTextLoc 'toolText.startingCompleteMicrosoftOfficeRemoval'))
-        Stop-ToolkitProcesses -ProcessNames @('winword', 'excel', 'powerpnt', 'outlook', 'onenote', 'msaccess', 'visio', 'lync')
+        Stop-OfficeProcesses
         Write-StyledMessage -Type 'Info' -Text ("🔍 " + (Get-SourceTextLoc 'toolText.windowsVersionDetection'))
         $windowsVersion = Get-WindowsVersion
         Write-StyledMessage -Type 'Info' -Text ("🎯 " + (Get-SourceTextLoc 'toolText.versionDetected0' -Args @($windowsVersion)))
@@ -7856,26 +7891,6 @@ function AutoVideoDriverInstall {
     )
     Start-ToolkitSession -ToolName "AutoVideoDriverInstall" -SubTitle (Get-SourceTextLoc 'script.AutoVideoDriverInstall')
     $desktopPath = $AppConfig.Paths.Desktop
-    function Set-BlockWindowsUpdateDrivers {
-        Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.blockingAutomaticDriversFromWindowsUpdate')
-        try {
-            Set-RegistryValue -Path $AppConfig.Registry.WindowsUpdatePolicies -Name "ExcludeWUDriversInQualityUpdate" -Value 1
-            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.driverWuLockSet')
-            $gpupdateResult = Invoke-WithSpinner -Activity (Get-SourceTextLoc 'toolText.extra.groupPolicyUpdateMayTake12Minutes') -Command 'gpupdate.exe' -Arguments '/force' -LogContextKey "Video-GPUpdate" -TimeoutSeconds 180
-            if ($gpupdateResult -and $gpupdateResult.ExitCode -eq 0) {
-                Write-StyledMessage -Type 'Success' -Text ((Get-SourceTextLoc 'toolText.updatedGroupPolicy'))
-            }
-            elseif ($gpupdateResult) {
-                Write-StyledMessage -Type 'Warning' -Text ((Get-SourceTextLoc 'toolText.gpupdateCompletedWithCode0IContinueAnyway' -Args @($($gpupdateResult.ExitCode))))
-            }
-            else {
-                Write-StyledMessage -Type 'Warning' -Text ((Get-SourceTextLoc 'toolText.gpupdateDidNotRespondIContinueAnyway'))
-            }
-        }
-        catch {
-            Write-StyledMessage -Type 'Warning' -Text ((Get-SourceTextLoc 'toolText.driverWuBlockError0IContinueAnyway' -Args @($($_.Exception.Message))))
-        }
-    }
     try {
         Write-StyledMessage -Type 'Info' -Text ("🚀 " + (Get-SourceTextLoc 'toolText.startingAutomaticVideoDriverInstallation'))
         Set-BlockWindowsUpdateDrivers
@@ -7944,26 +7959,6 @@ function VideoDriverReinstall {
     Start-ToolkitSession -ToolName "VideoDriverReinstall" -SubTitle (Get-SourceTextLoc 'script.VideoDriverReinstall')
     $driverToolsPath = $AppConfig.Paths.Drivers
     $desktopPath     = $AppConfig.Paths.Desktop
-    function Set-BlockWindowsUpdateDrivers {
-        Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.blockingAutomaticDriversFromWindowsUpdate')
-        try {
-            Set-RegistryValue -Path $AppConfig.Registry.WindowsUpdatePolicies -Name "ExcludeWUDriversInQualityUpdate" -Value 1
-            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.driverWuLockSet')
-            $gpupdateResult = Invoke-WithSpinner -Activity (Get-SourceTextLoc 'toolText.extra.groupPolicyUpdateMayTake12Minutes') -Command 'gpupdate.exe' -Arguments '/force' -LogContextKey "Video-GPUpdate" -TimeoutSeconds 180
-            if ($gpupdateResult -and $gpupdateResult.ExitCode -eq 0) {
-                Write-StyledMessage -Type 'Success' -Text ((Get-SourceTextLoc 'toolText.updatedGroupPolicy'))
-            }
-            elseif ($gpupdateResult) {
-                Write-StyledMessage -Type 'Warning' -Text ((Get-SourceTextLoc 'toolText.gpupdateCompletedWithCode0IContinueAnyway' -Args @($($gpupdateResult.ExitCode))))
-            }
-            else {
-                Write-StyledMessage -Type 'Warning' -Text ((Get-SourceTextLoc 'toolText.gpupdateDidNotRespondIContinueAnyway'))
-            }
-        }
-        catch {
-            Write-StyledMessage -Type 'Warning' -Text ((Get-SourceTextLoc 'toolText.driverWuBlockError0IContinueAnyway' -Args @($($_.Exception.Message))))
-        }
-    }
     $needsReboot = $false
     try {
         Write-StyledMessage -Type 'Warning' -Text ("🔧 " + (Get-SourceTextLoc 'toolText.startingVideoDriverReinstallationRepairProcedure'))
@@ -8336,13 +8331,7 @@ function GamingToolkit {
         }
     }
     $startupPath = $AppConfig.Paths.Startup
-    @('Steam.lnk', 'Battle.net.lnk', 'GOG Galaxy.lnk') | ForEach-Object {
-        $path = Join-Path $startupPath $_
-        Remove-ItemSafely -Path $path
-        if (-not (Test-Path $path)) {
-            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.removed0' -Args @($_))
-        }
-    }
+    Remove-ShortcutsByNamePattern -NamePatterns @('Steam.lnk', 'Battle.net.lnk', 'GOG Galaxy.lnk')
     Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.cleaningCompleted')
     Write-StyledMessage -Type 'Info' -Text ("⚡ " + (Get-SourceTextLoc 'toolText.energyProfileConfiguration'))
     $ultimateGUID = "e9a42b02-d5df-448d-aa00-03f14749eb61"
