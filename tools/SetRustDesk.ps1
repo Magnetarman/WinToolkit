@@ -8,7 +8,6 @@
     Start-ToolkitSession -ToolName "SetRustDesk" -SubTitle "Set RustDesk"
 
     $ErrorActionPreference = 'Stop'
-    $ToolkitVersion = "2.0.0"
 
     $UserPath = "$env:APPDATA\RustDesk\config"
     $SystemPath = "C:\Windows\ServiceProfiles\LocalService\AppData\Roaming\RustDesk\config"
