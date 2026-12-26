@@ -99,13 +99,13 @@ function Start-ToolkitLog {
     $logdir = "$env:LOCALAPPDATA\WinToolkit\logs"
     if (-not (Test-Path $logdir)) { New-Item -Path $logdir -ItemType Directory -Force | Out-Null }
     $Global:CurrentLogFile = "$logdir\${ToolName}_$dateTime.log"
-    
     $header = @"
 [START LOG HEADER]
-ToolName    : $ToolName
 Start time  : $dateTime
+ToolName    : $ToolName
 Username    : $([Environment]::UserDomainName)\$([Environment]::UserName)
 [END LOG HEADER]
+
 "@
     try { Add-Content -Path $Global:CurrentLogFile -Value $header -Encoding UTF8 -ErrorAction SilentlyContinue } catch {}
 }
