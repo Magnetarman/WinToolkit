@@ -217,18 +217,18 @@ function Inject-Configs {
         @{ 
             Path  = $UserPath 
             Files = @{
-                "RustDesk2.toml"        = "https://raw.githubusercontent.com/Magnetarman/WinStarter/refs/heads/main/Asset/RustDesk/Roaming/RustDesk2.toml"
-                "RustDesk_default.toml" = "https://raw.githubusercontent.com/Magnetarman/WinStarter/refs/heads/main/Asset/RustDesk/Roaming/RustDesk_default.toml"
-                "RustDesk_local.toml"   = "https://raw.githubusercontent.com/Magnetarman/WinStarter/refs/heads/main/Asset/RustDesk/Roaming/RustDesk_local.toml"
+"RustDesk2.toml"        = "https://raw.githubusercontent.com/Magnetarman/WinToolkit/refs/heads/Dev/assets/RustDesk/Roaming/RustDesk2.toml"
+"RustDesk_default.toml" = "https://raw.githubusercontent.com/Magnetarman/WinToolkit/refs/heads/Dev/assets/RustDesk/Roaming/RustDesk_default.toml"
+"RustDesk_local.toml"   = "https://raw.githubusercontent.com/Magnetarman/WinToolkit/refs/heads/Dev/assets/RustDesk/Roaming/RustDesk_local.toml"
             }
         },
         # Mapper per SystemPath
         @{ 
             Path  = $SystemPath 
             Files = @{
-                "RustDesk2.toml"        = "https://raw.githubusercontent.com/Magnetarman/WinStarter/refs/heads/main/Asset/RustDesk/GeneralConfig/RustDesk2.toml"
-                "RustDesk_hwcodec.toml" = "https://raw.githubusercontent.com/Magnetarman/WinStarter/refs/heads/main/Asset/RustDesk/GeneralConfig/RustDesk_hwcodec.toml"
-                "RustDesk_local.toml"   = "https://raw.githubusercontent.com/Magnetarman/WinStarter/refs/heads/main/Asset/RustDesk/Roaming/RustDesk_local.toml"
+"RustDesk2.toml"        = "https://raw.githubusercontent.com/Magnetarman/WinToolkit/refs/heads/Dev/assets/RustDesk/GeneralConfig/RustDesk2.toml"
+"RustDesk_hwcodec.toml" = "https://raw.githubusercontent.com/Magnetarman/WinToolkit/refs/heads/Dev/assets/RustDesk/GeneralConfig/RustDesk_hwcodec.toml"
+"RustDesk_local.toml"   = "https://raw.githubusercontent.com/Magnetarman/WinToolkit/refs/heads/Dev/assets/RustDesk/Roaming/RustDesk_local.toml"
             }
         }
     )
