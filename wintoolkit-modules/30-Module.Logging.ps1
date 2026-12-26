@@ -78,6 +78,12 @@ function Write-ToolkitLog {
     $ts = Get-Date -Format "HH:mm:ss"
     $clean = $Message -replace '^\s+', ''
     $clean = $clean -replace '\x1B\[[0-9;]*[a-zA-Z]', ''
+    $clean = $clean -replace '\x00', ''
+    $clean = $clean -replace '\r\n', "`n"
+    $clean = $clean -replace '\r', "`n"
+    $clean = $clean -replace "`n{2,}", "`n"
+    $clean = ($clean -split "`n" | ForEach-Object { $_.TrimEnd() }) -join "`n"
+    $clean = $clean.Trim()
     # Console styles are emitted separately; preserve Unicode account names and paths in UTF-8 logs.
     # Removing symbols or surrogate pairs would corrupt valid values inside the message.
     $line = "[$ts] [$Level] $clean"

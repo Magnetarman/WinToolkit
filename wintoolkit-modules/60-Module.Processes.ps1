@@ -171,9 +171,16 @@ function Invoke-ExternalCommandWithLog {
         if ($null -eq $outText) { $outText = "" }
         if ($null -eq $errText) { $errText = "" }
 
+        $outClean = $outText -replace '\x00', '' -replace '\r\n', "`n" -replace '\r', "`n" -replace "`n{2,}", "`n"
+        $outClean = ($outClean -split "`n" | ForEach-Object { $_.TrimEnd() }) -join "`n"
+        $outClean = $outClean.Trim()
+        $errClean = $errText -replace '\x00', '' -replace '\r\n', "`n" -replace '\r', "`n" -replace "`n{2,}", "`n"
+        $errClean = ($errClean -split "`n" | ForEach-Object { $_.TrimEnd() }) -join "`n"
+        $errClean = $errClean.Trim()
+
         $maxLen = 8000
-        $outLogged = if ($outText.Length -gt $maxLen) { $outText.Substring(0, $maxLen) + "`n[...output truncated...]" } else { $outText }
-        $errLogged = if ($errText.Length -gt $maxLen) { $errText.Substring(0, $maxLen) + "`n[...stderr truncated...]" } else { $errText }
+        $outLogged = if ($outClean.Length -gt $maxLen) { $outClean.Substring(0, $maxLen) + "`n[...output truncated...]" } else { $outClean }
+        $errLogged = if ($errClean.Length -gt $maxLen) { $errClean.Substring(0, $maxLen) + "`n[...stderr truncated...]" } else { $errClean }
 
         $statusMsg = if ($success) { Get-SourceTextLoc 'sourceText.completedSuccessfully' } else { Get-SourceTextLoc 'sourceText.completedWithErrors' }
         Write-ToolkitLog -Level 'INFO'  -Message (Get-SourceTextLoc 'uiText.command0ExitCode1Duration2' -Args @($statusMsg, $exitCode, $($stopwatch.Elapsed.ToString('hh\:mm\:ss'))))
