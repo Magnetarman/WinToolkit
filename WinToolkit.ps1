@@ -312,6 +312,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'script.VideoDriverReinstall' = 'Reinstall video driver'
         'script.WinBackupDriver' = 'PC driver backup'
         'script.WinCleaner' = 'Temporary file cleanup'
+        'script.WinDebloat' = 'System Debloat & Optimization'
         'script.WinDeleteUserProfiles' = 'Delete Windows accounts, user profiles and residual folders'
         'script.WinExportLog' = 'Export WinToolkit logs'
         'script.WinReinstallStore' = 'Winget/WinStore reset'
@@ -1647,6 +1648,7 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'script.VideoDriverReinstall' = 'Reinstalla Driver Video'
         'script.WinBackupDriver' = 'Backup Driver PC'
         'script.WinCleaner' = 'Pulizia File Temporanei'
+        'script.WinDebloat' = 'System Debloat & Ottimizzazione'
         'script.WinDeleteUserProfiles' = 'Elimina gli account Windows, i profili utenti e le cartelle residue'
         'script.WinExportLog' = 'Esporta Log WinToolkit'
         'script.WinReinstallStore' = 'Winget/WinStore Reset'
@@ -8475,6 +8477,7 @@ $menuStructure = @(
             [pscustomobject]@{Name = 'WinReinstallStore'; Description = 'Winget/WinStore Reset'; DescriptionKey = 'script.WinReinstallStore'; Action = 'RunFunction' },
             [pscustomobject]@{Name = 'WinBackupDriver'; Description = 'Backup Driver PC'; DescriptionKey = 'script.WinBackupDriver'; Action = 'RunFunction' },
             [pscustomobject]@{Name = 'WinCleaner'; Description = 'Temporary File Cleanup'; DescriptionKey = 'script.WinCleaner'; Action = 'RunFunction' },
+            [pscustomobject]@{Name = 'WinDebloat'; Description = 'System Debloat & Optimization'; DescriptionKey = 'script.WinDebloat'; Action = 'RunFunction' },
             [pscustomobject]@{Name = 'DisableBitlocker'; Description = 'Disable BitLocker'; DescriptionKey = 'script.DisableBitlocker'; Action = 'RunFunction' },
             [pscustomobject]@{Name = 'WinDeleteUserProfiles'; Description = 'Delete Windows accounts, user profiles and residual folders'; DescriptionKey = 'script.WinDeleteUserProfiles'; Action = 'RunFunction' }
         )
