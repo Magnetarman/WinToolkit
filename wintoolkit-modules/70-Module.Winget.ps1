@@ -54,6 +54,8 @@ function Set-BlockWindowsUpdateDrivers {
         Write-StyledMessage -Type 'Warning' -Text ((Get-SourceTextLoc 'toolText.driverWuBlockError0IContinueAnyway' -Args @($($_.Exception.Message))))
     }
 }
+
+function Start-AppxSilentProcess {
     <#
     .SYNOPSIS
         Installs an AppX through System.Diagnostics.Process (CreateNoWindow=true).
