@@ -158,15 +158,8 @@ function WinReinstallStore {
                             Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.autostart0RemovedFromRegistry' -Args @($runName))
                         }
                     }
-                    # Rimuove collegamento dalla cartella Startup
-                    $startupFolder = [Environment]::GetFolderPath('Startup')
-                    foreach ($lnkName in @('UniGetUI.lnk', 'WingetUI.lnk', 'UniGet UI.lnk')) {
-                        $lnkPath = Join-Path $startupFolder $lnkName
-                        if (Test-Path $lnkPath) {
-                            Remove-Item $lnkPath -Force -ErrorAction SilentlyContinue *>$null
-                            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.autostartLink0Removed' -Args @($lnkName))
-                        }
-                    }
+                    # Rimuove collegamenti dalla cartella Startup
+                    Remove-ShortcutsByNamePattern -NamePatterns @('UniGetUI.lnk', 'WingetUI.lnk', 'UniGet UI.lnk')
                 }
                 catch {
                     Write-Warning "tools\WinReinstallStore.ps1, Install-UniGetUI: $($_.Exception.Message)"
