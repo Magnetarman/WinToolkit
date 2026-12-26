@@ -100,7 +100,7 @@ The pipeline version is managed the same way, with its own single source of trut
 ```yaml
 env:
   # SINGLE SOURCE OF TRUTH for the CI/CD pipeline version.
-  PIPELINE_VERSION: "4.1.0"
+  PIPELINE_VERSION: "4.2.0"
 ```
 
 **That variable is the only place to edit.** Every other version number is aligned to it,

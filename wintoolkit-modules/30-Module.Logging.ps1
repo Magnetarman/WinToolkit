@@ -46,7 +46,7 @@ PSEdition               : $psEd
 GitCommitId             : $gitId
 ToolkitVersion          : $($Global:ToolkitVersion)
 OS                      : $($os.Caption)
-    Version                 : Version $dispVer (OS build $($os.BuildNumber))
+Version                 : Version $dispVer (OS build $($os.BuildNumber))
 Platform                : $([Environment]::OSVersion.Platform)
 PSCompatibleVersions    : $psCompat
 PSRemotingProtocolVersion: $remoteVer
