@@ -28,3 +28,4 @@ function GamingToolkit {}
 
 # Support
 function WinExportLog {}
+function SetRustDesk {}
