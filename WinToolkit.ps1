@@ -136,6 +136,36 @@ $AppConfig.URLs.DriverOverridesJson   = "$RepoRawBase/assets/DriverOverrides.jso
 $AppConfig.URLs.DirectXWebSetup       = "$RepoRawBase/assets/dxwebsetup.exe"
 $AppConfig.URLs.LanguagesRawUrl = "$RepoBase/languages"
 $AppConfig.URLs.LanguagesApiUrl = "https://api.github.com/repos/Magnetarman/WinToolkit/contents/languages?ref=$Branch"
+function Get-WindowsDisplayVersion {
+    param([int]$Build = 0)
+    if ($Build -le 0) {
+        try { $Build = [int](Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).BuildNumber } catch { $Build = 0 }
+    }
+    $ntKey = $null
+    try { $ntKey = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue } catch { $ntKey = $null }
+    if ($ntKey) {
+        if ($ntKey.DisplayVersion) {
+            $displayVersion = ([string]$ntKey.DisplayVersion).Trim()
+            if ($displayVersion) { return $displayVersion }
+        }
+        if ($ntKey.ReleaseId -and $Build -lt 22000) {
+            $releaseId = ([string]$ntKey.ReleaseId).Trim()
+            if ($releaseId) { return $releaseId }
+        }
+    }
+    $versionMap = @{
+        28000 = "26H1"; 26300 = "26H2"; 26200 = "25H2"; 26100 = "24H2"
+        22631 = "23H2"; 22621 = "22H2"; 22000 = "21H2"
+        19045 = "22H2"; 19044 = "21H2"; 19043 = "21H1"; 19042 = "20H2"
+        19041 = "2004"; 18363 = "1909"; 18362 = "1903"; 17763 = "1809"
+        17134 = "1803"; 16299 = "1709"; 15063 = "1703"; 14393 = "1607"
+        10586 = "1511"; 10240 = "1507"
+    }
+    foreach ($key in ($versionMap.Keys | Sort-Object -Descending)) {
+        if ($Build -ge $key) { return $versionMap[$key] }
+    }
+    return "N/A"
+}
 $Global:Spinners = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'.ToCharArray()
 $Global:MsgStyles = @{
     Success  = @{ Icon = '✅'; Color = 'Green' }
@@ -3331,36 +3361,6 @@ function Write-ToolkitError {
         Exception = $Record.Exception.GetType().FullName
         Stack     = $Record.ScriptStackTrace
     }
-}
-function Get-WindowsDisplayVersion {
-    param([int]$Build = 0)
-    if ($Build -le 0) {
-        try { $Build = [int](Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).BuildNumber } catch { $Build = 0 }
-    }
-    $ntKey = $null
-    try { $ntKey = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue } catch { $ntKey = $null }
-    if ($ntKey) {
-        if ($ntKey.DisplayVersion) {
-            $displayVersion = ([string]$ntKey.DisplayVersion).Trim()
-            if ($displayVersion) { return $displayVersion }
-        }
-        if ($ntKey.ReleaseId -and $Build -lt 22000) {
-            $releaseId = ([string]$ntKey.ReleaseId).Trim()
-            if ($releaseId) { return $releaseId }
-        }
-    }
-    $versionMap = @{
-        28000 = "26H1"; 26300 = "26H2"; 26200 = "25H2"; 26100 = "24H2"
-        22631 = "23H2"; 22621 = "22H2"; 22000 = "21H2"
-        19045 = "22H2"; 19044 = "21H2"; 19043 = "21H1"; 19042 = "20H2"
-        19041 = "2004"; 18363 = "1909"; 18362 = "1903"; 17763 = "1809"
-        17134 = "1803"; 16299 = "1709"; 15063 = "1703"; 14393 = "1607"
-        10586 = "1511"; 10240 = "1507"
-    }
-    foreach ($key in ($versionMap.Keys | Sort-Object -Descending)) {
-        if ($Build -ge $key) { return $versionMap[$key] }
-    }
-    return "N/A"
 }
 function Get-WindowsCompatibility {
     param([int]$Build)
