@@ -20,21 +20,22 @@ operation each. Every tool lives in a single file under `tools/`, is compiled in
 | 4 | Driver Backup | `WinBackupDriver` | Exports third-party drivers to a ZIP on the Desktop |
 | 5 | Delete User Profiles | `WinDeleteUserProfiles` | Removes unused local accounts, profiles, and residual folders |
 | 6 | Cleaner | `WinCleaner` | Deep cleanup through a rule engine (40+ rules) |
-| 7 | Video Driver Install | `AutoVideoDriverInstall` | Detects the GPU vendor and launches its installer |
-| 8 | Video Driver Reinstall | `VideoDriverReinstall` | Reinstalls drivers via DDU in Safe Mode |
-| 9 | Office Install | `Install-Office` | Installs Office Basic through the ODT |
-| 10 | Office Repair | `Repair-Office` | Click-to-Run quick repair, with online fallback |
-| 11 | Office Uninstall | `Uninstall-Office` | Removes Office via GetHelpCMD, or directly on earlier builds |
-| 12 | Gaming | `GamingToolkit` | Installs runtimes, game clients, and tunes the system |
-| 13 | BitLocker | `DisableBitlocker` | Decrypts the system drive and blocks re-encryption |
-| 14 | Diagnostic Logs | `WinExportLog` | Bundles session logs into a ZIP on the Desktop |
+| 7 | System Debloat & Optimization | `WinDebloat` | Debloats and optimizes Windows (services placeholder, apps, assets, Explorer, tweaks) |
+| 8 | Video Driver Install | `AutoVideoDriverInstall` | Detects the GPU vendor and launches its installer |
+| 9 | Video Driver Reinstall | `VideoDriverReinstall` | Reinstalls drivers via DDU in Safe Mode |
+| 10 | Office Install | `Install-Office` | Installs Office Basic through the ODT |
+| 11 | Office Repair | `Repair-Office` | Click-to-Run quick repair, with online fallback |
+| 12 | Office Uninstall | `Uninstall-Office` | Removes Office via GetHelpCMD, or directly on earlier builds |
+| 13 | Gaming | `GamingToolkit` | Installs runtimes, game clients, and tunes the system |
+| 14 | BitLocker | `DisableBitlocker` | Decrypts the system drive and blocks re-encryption |
+| 15 | Diagnostic Logs | `WinExportLog` | Bundles session logs into a ZIP on the Desktop |
 
 > [!TIP]
 >
 > The names above are the internal function names. The user-facing entry points are the
 > menu options in the script and in the GUI.
 >
-> Two planned tools are not listed here because they are not functional yet: see
+> One planned tool is not listed here because it is not functional yet: see
 > [In development](#in-development).
 
 
@@ -371,41 +372,43 @@ needed to diagnose it.
 
 ## In development
 
-The following tools are part of the project but are **not functional yet**. They are listed
-here so their existence and purpose stay documented, but they are excluded from the quick
-reference because running them today changes nothing.
+The following tools are part of the project but are **not fully functional yet**. They are listed
+here so their existence and purpose stay documented.
 
 | Tool | Function | State |
 |------|----------|-------|
-| Debloat | `WinDebloat` | Placeholder: empty service list, no change performed |
 | Driver Install | `WinDriverInstall` | Placeholder: empty function body, no change performed |
 
 ### WinDebloat
 
 `WinDebloat` · `tools/WinDebloat.ps1`
 
-Intended to optimize and debloat the Windows system by disabling unnecessary services,
+Optimizes and debloats the Windows system by disabling unnecessary services,
 installing required applications, deploying configuration assets, personalizing File
 Explorer, applying advanced system tweaks, and safely restarting Explorer.
 
-**Current state:** the tool opens its session, iterates over an empty service list and
-executes its orchestration pipeline: service optimization (placeholder, empty service
-list), required app installation (Everything, PowerToys, Nilesoft Shell,
-EverythingPowerToys Plugin via WinGet), configuration asset deployment (PowerToys,
-Nilesoft Shell, PowerShell profile, Oh My Posh theme, Windows Terminal settings), File
-Explorer personalizations, advanced system tweaks (telemetry, OneDrive, Edge, Copilot,
-classic menu, IPv4), and Explorer restart. All modification logic is commented out as
-`PLACEHOLDER` in the source, so running it today changes nothing beyond logging.
+**Current state:** the tool is partially functional. Service optimization is still a
+placeholder (the `$DebloatServices` array is empty, so no services are stopped or disabled),
+but all other branches are operational:
 
-The intended design is a declarative service list:
+- **Required app installation** — installs Everything, PowerToys, EverythingPowerToys Plugin,
+  and Nilesoft Shell via WinGet.
+- **Deploy configuration assets** — deploys PowerToys and Nilesoft Shell configuration
+  from `$script:AppConfig.URLs`.
+- **File Explorer personalization** — applies registry tweaks for hidden files, extensions,
+  dark theme, compact mode, and disables Bing search suggestions.
+- **Advanced system tweaks** — disables telemetry, OneDrive, Copilot, Windows Search,
+  Microsoft Teams, and consumer features via registry keys.
+- **Explorer restart** — safely restarts `explorer.exe` after changes are applied.
+
+The service optimization branch uses a declarative list structure:
 
 ```powershell
 @{ Name = 'DiagTrack'; Description = 'Telemetry'; Action = 'Stop' }
 ```
 
-Populating that array is all that is needed to enable the service optimization branch.
-The remaining branches (apps, assets, Explorer, tweaks) call external helpers and
-configuration URLs from `$script:AppConfig.URLs`.
+Populating the `$DebloatServices` array is all that is needed to enable the service
+optimization branch.
 
 ### WinDriverInstall
 
