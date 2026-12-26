@@ -26,7 +26,9 @@
         Write-StyledMessage -Type 'Info' -Text "🛑 Arresto componenti RustDesk..."
         try {
             Stop-Service -Name "RustDesk" -Force -ErrorAction SilentlyContinue
-            $null = taskkill /f /im rustdesk.exe 2>$null
+            if (Get-Process -Name "rustdesk" -ErrorAction SilentlyContinue) {
+                Stop-ToolkitProcesses -ProcessNames @("rustdesk", "rustdesk.exe")
+            }
             Write-StyledMessage -Type 'Success' -Text "Servizi e processi RustDesk terminati"
         } catch {
             Write-StyledMessage -Type 'Warning' -Text "Alcuni componenti erano già inattivi"
@@ -57,7 +59,10 @@
         try {
             if (-not (Test-Path $parentDir)) { New-Item -ItemType Directory -Path $parentDir -Force | Out-Null }
             if (Test-Path $DownloadPath) { Remove-Item $DownloadPath -Force -ErrorAction Stop }
-            Invoke-WebRequest -Uri $releaseInfo.DownloadUrl -OutFile $DownloadPath -UseBasicParsing -ErrorAction Stop
+            # Riutilizzo della funzione globale di download con retry e progress bar
+            if (-not (Invoke-ToolkitDownload -Uri $releaseInfo.DownloadUrl -OutputPath $DownloadPath -Description "installer RustDesk $($releaseInfo.Version)")) {
+                return $false
+            }
             if (Test-Path $DownloadPath) {
                 Write-StyledMessage -Type 'Success' -Text "Installer $($releaseInfo.FileName) scaricato con successo"
                 return $true
@@ -71,12 +76,12 @@
         Write-StyledMessage -Type 'Info' -Text "Installazione RustDesk"
         try {
             $installArgs = "/i", "`"$InstallerPath`"", "REINSTALLMODE=amus", "/quiet", "/norestart"
-            $process = Start-Process "msiexec.exe" -ArgumentList $installArgs -Wait -PassThru -WindowStyle Hidden -ErrorAction Stop
+            $result = Invoke-ExternalCommandWithLog -Command "msiexec.exe" -Arguments $installArgs -TimeoutSeconds 600 -LogContextKey "RustDesk-Install" -Activity "Installazione RustDesk"
             Start-Sleep 10
-            if ($process.ExitCode -eq 0) {
+            if ($result.ExitCode -eq 0) {
                 Write-StyledMessage -Type 'Success' -Text "RustDesk installato"
                 return $true
-            } else { Write-StyledMessage -Type 'Error' -Text "Errore installazione (Exit Code: $($process.ExitCode))" }
+            } else { Write-StyledMessage -Type 'Error' -Text "Errore installazione (Exit Code: $($result.ExitCode))" }
         } catch { Write-StyledMessage -Type 'Error' -Text "Errore durante installazione: $($_.Exception.Message)" }
         return $false
     }
@@ -140,7 +145,8 @@
             $rustDeskExe = "$env:ProgramFiles\RustDesk\rustdesk.exe"
             if (Test-Path $rustDeskExe) {
                 $regPath = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
-                Set-ItemProperty -Path $regPath -Name "RustDesk" -Value "`"$rustDeskExe`"" -Type String -Force -ErrorAction Stop
+                # Riutilizzo della funzione globale Set-RegistryValue da 50-Module.Environment.ps1
+                Set-RegistryValue -Path $regPath -Name "RustDesk" -Value "`"$rustDeskExe`"" -Type String -Force
                 Write-StyledMessage -Type 'Success' -Text "Avvio automatico RustDesk configurato"
             }
         } catch { Write-StyledMessage -Type 'Warning' -Text "Errore configurazione avvio automatico: $($_.Exception.Message)" }
@@ -165,13 +171,7 @@
 
         Write-StyledMessage -Type 'Success' -Text "🎉 CONFIGURAZIONE RUSTDESK COMPLETATA"
 
-        if ($SuppressIndividualReboot) {
-            $Global:NeedsFinalReboot = $true
-            Write-StyledMessage -Type 'Info' -Text "Riavvio individuale soppresso."
-        } else {
-            $shouldReboot = Start-InterruptibleCountdown -Seconds $CountdownSeconds -Message "Per applicare le modifiche è necessario riavviare il sistema"
-            if ($shouldReboot) { Restart-Computer -Force }
-        }
+        Invoke-ToolkitReboot -Message "Per applicare le modifiche è necessario riavviare il sistema" -Seconds $CountdownSeconds -SuppressIndividualReboot:$SuppressIndividualReboot
     } catch {
         Write-StyledMessage -Type 'Error' -Text "ERRORE CRITICO: $($_.Exception.Message)"
     } finally {
