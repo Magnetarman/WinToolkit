@@ -24,10 +24,11 @@ operation each. Every tool lives in a single file under `tools/`, is compiled in
 | 8 | Video Driver Reinstall | `VideoDriverReinstall` | Reinstalls drivers via DDU in Safe Mode |
 | 9 | Office Install | `Install-Office` | Installs Office Basic through the ODT |
 | 10 | Office Repair | `Repair-Office` | Click-to-Run quick repair, with online fallback |
-| 11 | Office Uninstall | `Uninstall-Office` | Removes Office via GetHelpCMD, or directly on earlier builds |
-| 12 | Gaming | `GamingToolkit` | Installs runtimes, game clients, and tunes the system |
-| 13 | BitLocker | `DisableBitlocker` | Decrypts the system drive and blocks re-encryption |
-| 14 | Diagnostic Logs | `WinExportLog` | Bundles session logs into a ZIP on the Desktop |
+| 11 | Outlook Repair | `OutlookRepair` | Repairs Outlook Classic profiles (cloud accounts: empties "Deleted Items"; local PST archives: runs SCANPST); limits IMAP cached mail to the last 6 months |
+| 12 | Office Uninstall | `Uninstall-Office` | Removes Office via GetHelpCMD, or directly on earlier builds |
+| 13 | Gaming | `GamingToolkit` | Installs runtimes, game clients, and tunes the system |
+| 14 | BitLocker | `DisableBitlocker` | Decrypts the system drive and blocks re-encryption |
+| 15 | Diagnostic Logs | `WinExportLog` | Bundles session logs into a ZIP on the Desktop |
 
 > [!TIP]
 >
@@ -121,8 +122,9 @@ non-functional state. UniGet UI is reinstalled as a graphical front-end over Win
 
 Installs the **Basic** Office experience through the official **Office Deployment Tool**
 (ODT): the ODT is downloaded, a configuration file selects the Basic product and the
-architecture, and the deployment is executed headlessly. The post-install configuration is
-applied afterwards.
+architecture, and the deployment is executed headlessly. The post-install configuration
+(`Set-OfficePostConfig`, shared helper in `wintoolkit-modules/85-Module.Office.ps1`,
+default/minimal variant) is applied afterwards.
 
 ### Repair Office
 
@@ -131,7 +133,61 @@ applied afterwards.
 Repairs an existing installation through the **Click-to-Run** stack. The **Quick Repair**
 (offline) path is attempted first because it is fast and works without a network; if it does
 not resolve the problem, the tool falls back to **Online Repair**, which re-downloads the
-whole product.
+whole product. Office processes are closed with `Stop-OfficeProcesses`, regenerable caches
+are cleaned with `Clear-OfficeCache`, and `OfficeClickToRun.exe` is located with
+`Get-OfficeExecutablePath` (all shared helpers in `wintoolkit-modules/85-Module.Office.ps1`);
+the post-repair configuration is applied through the same `Set-OfficePostConfig` helper.
+
+### Outlook Repair
+
+`OutlookRepair` · `tools/OutlookRepair.ps1`
+
+Repairs Microsoft Outlook Classic profiles. It attaches to the current profile through COM
+(`Connect-Outlook`, shared helper in `wintoolkit-modules/85-Module.Office.ps1`),
+distinguishes cloud accounts (Exchange/IMAP) from local archives (POP3/PST) and applies a
+differentiated strategy:
+
+- **Cloud accounts (Exchange/IMAP)**: safely empties the **per-store** "Deleted Items"
+  folder (`$Store.GetDefaultFolder`), so multi-account profiles are cleaned correctly.
+- **Local PST archives**: the `.pst` paths are collected first, Outlook is then closed via
+  COM (`Quit()`), and only afterwards `SCANPST.EXE` is launched (GUI, requires manual
+  interaction) against each file. Unless `-NoWaitForScanPst` is used, the tool waits for
+  SCANPST to close before continuing. If `SCANPST.EXE` is not found (located through the
+  shared `Get-OfficeExecutablePath` helper), an error is reported, since Outlook Classic
+  may not be installed.
+- **IMAP cache optimization**: when an IMAP account is present, the cached-mode sync window
+  is limited to the last 6 months (`SyncWindowSetting = 6`, applied through the shared
+  `Set-RegistryValue` helper), so older messages are downloaded on demand and the local
+  database does not grow unbounded.
+- **Cache cleanup** is non-destructive: only regenerable Office caches are removed
+  (`Clear-OfficeCache`); the Outlook local folder that holds the `.ost` files is left
+  untouched, avoiding a full resync of every account.
+
+Shared helpers from `wintoolkit-modules/` are used throughout (`Write-StyledMessage`,
+`Start-ToolkitSession`, `Stop-ToolkitProcesses`/`Stop-OfficeProcesses`, `Remove-ItemSafely`,
+`Invoke-ToolkitReboot`, `Release-ComObject`/`Release-ComObjects` from
+`60-Module.Processes.ps1`, and the Office helpers in `85-Module.Office.ps1`:
+`Get-OfficeExecutablePath`, `Clear-OfficeCache`, `Connect-Outlook`, `Set-OfficePostConfig`).
+
+| Parameter | Default | Effect |
+|-----------|---------|--------|
+| `-NoWaitForScanPst` | off | Launches SCANPST without waiting for the GUI to close |
+| `-CountdownSeconds` | `30` | Seconds before the suggested restart |
+| `-SuppressIndividualReboot` | off | Lets the caller own the reboot |
+
+#### Shared Office helpers (`wintoolkit-modules/85-Module.Office.ps1`)
+
+Single source of truth for the Office tools (`Install-Office`, `Repair-Office`,
+`Uninstall-Office`, `OutlookRepair`). The tools no longer define local copies:
+
+| Helper | Purpose |
+|--------|---------|
+| `Stop-OfficeProcesses` | Closes all known Office processes (delegates to `Stop-ToolkitProcesses`) |
+| `Get-OfficeExecutablePath -RelativePath` | Resolves an Office/Click-to-Run executable in the standard 64-bit/32-bit paths (e.g. `SCANPST.EXE`, `OfficeClickToRun.exe`) |
+| `Clear-OfficeCache [-Paths]` | Removes regenerable Office caches only — never `.ost`/`.pst` user data; returns the cleaned count |
+| `Set-OfficePostConfig [-Deep]` | Post-install/repair privacy & telemetry configuration. Default = minimal set formerly duplicated in Install/Repair (`sendtelemetry`, privacy keys, `ShownOptIn`); `-Deep` = extended set (feedback, graphics, UI, telemetry scheduled tasks) formerly defined globally in this module |
+| `Connect-Outlook` | Attaches to a running Outlook instance via COM or creates a new one |
+| `Release-ComObject` / `Release-ComObjects` (`60-Module.Processes.ps1`) | Releases COM objects cleanly; the plural form runs a single GC pass at the end (no per-item GC) |
 
 ### Uninstall Office
 
@@ -425,7 +481,7 @@ The tools are compiled together with the framework modules into a single distrib
 
 | Path | Role |
 |------|------|
-| `tools/` | The 14 functional tools documented above, one function per file |
+| `tools/` | The 15 functional tools documented above, one function per file |
 | `start-modules/` | Setup modules for `start.ps1` (bootstrapping, winget, environment, localisation) |
 | `wintoolkit-modules/` | Runtime modules for the toolkit (UI, logging, processes, menu, office, winget) |
 | `start.ps1` | Installer / first-run entry point |

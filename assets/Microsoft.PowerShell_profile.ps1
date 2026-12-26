@@ -37,7 +37,7 @@
 # ============================================================================
 
 
-$ProfileVersion = "2.6.0.11"
+$ProfileVersion = "2.6.0.12"
 
 # Fix PowerShell 7 update notification crash on small terminal widths
 $env:POWERSHELL_UPDATECHECK = 'Off'
@@ -1031,6 +1031,27 @@ function Test-WingetUnknownVersion {
 }
 
 
+function Test-WingetPackageNotInstalled {
+    <#
+    .SYNOPSIS
+        Detects a WinGet upgrade failure caused by the package not being installed.
+    .DESCRIPTION
+        Winget upgrade of a package that is not installed returns an error
+        instead of an applicable update. This helper keys off locale-independent
+        and translated phrases so the caller can decide to install rather than
+        skip the package.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [PSCustomObject]$Result
+    )
+
+    $notInstalledPhrases = '(?i)package not found|pacchetto non trovato|non installato|non trovato|no package found|nessun pacchetto trovato'
+    return $Result.Output -match $notInstalledPhrases
+}
+
+
 function Invoke-WingetReinstall {
     <#
     .SYNOPSIS
@@ -1229,7 +1250,17 @@ function Winget-Update {
         Write-Host "`n🔄 Upgrading $packageId..." -ForegroundColor Cyan
         $result = Invoke-WingetPackageAction -Arguments @('upgrade', '--id', $packageId, '-e', '--silent', '--accept-package-agreements', '--accept-source-agreements')
 
-        if (Test-WingetUnknownVersion -Result $result) {
+        if (Test-WingetPackageNotInstalled -Result $result) {
+            Write-Warn "$packageId is not installed; installing instead of upgrading..."
+            $installResult = Invoke-WingetPackageAction -Arguments @('install', '--id', $packageId, '-e', '--force', '--silent', '--accept-package-agreements', '--accept-source-agreements')
+            if ($installResult.ExitCode -eq 0) {
+                Write-Success "$packageId installed successfully."
+            }
+            else {
+                Write-Failure "$packageId installation failed (code $($installResult.ExitCode))."
+            }
+        }
+        elseif (Test-WingetUnknownVersion -Result $result) {
             Write-Warn "$packageId version is not determinable; retrying with --include-unknown..."
             $null = Invoke-WingetUnknownVersionRetry -PackageId $packageId
         }
