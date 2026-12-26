@@ -171,8 +171,12 @@ function Invoke-ExternalCommandWithLog {
         if ($null -eq $outText) { $outText = "" }
         if ($null -eq $errText) { $errText = "" }
 
-        $outClean = Clean-LogText -Text $outText
-        $errClean = Clean-LogText -Text $errText
+        $outClean = $outText -replace '\x00', '' -replace '\r\n', "`n" -replace '\r', "`n" -replace "`n{2,}", "`n"
+        $outClean = ($outClean -split "`n" | ForEach-Object { $_.TrimEnd() }) -join "`n"
+        $outClean = $outClean.Trim()
+        $errClean = $errText -replace '\x00', '' -replace '\r\n', "`n" -replace '\r', "`n" -replace "`n{2,}", "`n"
+        $errClean = ($errClean -split "`n" | ForEach-Object { $_.TrimEnd() }) -join "`n"
+        $errClean = $errClean.Trim()
 
         $maxLen = 8000
         $outLogged = if ($outClean.Length -gt $maxLen) { $outClean.Substring(0, $maxLen) + "`n[...output truncated...]" } else { $outClean }
