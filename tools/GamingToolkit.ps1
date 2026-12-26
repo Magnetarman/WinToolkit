@@ -339,13 +339,7 @@ function GamingToolkit {
     }
 
     $startupPath = $AppConfig.Paths.Startup
-    @('Steam.lnk', 'Battle.net.lnk', 'GOG Galaxy.lnk') | ForEach-Object {
-        $path = Join-Path $startupPath $_
-        Remove-ItemSafely -Path $path
-        if (-not (Test-Path $path)) {
-            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.removed0' -Args @($_))
-        }
-    }
+    Remove-ShortcutsByNamePattern -NamePatterns @('Steam.lnk', 'Battle.net.lnk', 'GOG Galaxy.lnk')
     Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.cleaningCompleted')
 
     # Step 8: Profilo energetico

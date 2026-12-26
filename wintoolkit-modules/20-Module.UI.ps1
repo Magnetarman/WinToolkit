@@ -253,5 +253,78 @@ function Show-ConsoleTable {
         }
         Write-Host $line -ForegroundColor $rowColor
     }
-    Write-Host $sep -ForegroundColor DarkGray
+        Write-Host $sep -ForegroundColor DarkGray
 }
+
+
+function Remove-ShortcutsByNamePattern {
+    <#
+    .SYNOPSIS
+        Removes shortcuts (.lnk) matching name patterns from common locations.
+    .PARAMETER NamePatterns
+        Array of wildcard patterns to match against shortcut file names.
+    .PARAMETER AlsoRemoveFromTaskbarPins
+        Also removes matching entries from the taskbar pinned items registry.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string[]]$NamePatterns,
+        [switch]$AlsoRemoveFromTaskbarPins
+    )
+
+    $removedCount = 0
+
+    $locations = @(
+        "$env:USERPROFILE\Desktop",
+        "$env:PUBLIC\Desktop",
+        "$env:APPDATA\Microsoft\Windows\Start Menu\Programs",
+        "$env:PROGRAMDATA\Microsoft\Windows\Start Menu\Programs",
+        "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup",
+        "$env:PROGRAMDATA\Microsoft\Windows\Start Menu\Programs\Startup"
+    )
+
+    foreach ($location in $locations) {
+        if (-not (Test-Path $location)) { continue }
+        foreach ($pattern in $NamePatterns) {
+            Get-ChildItem -Path $location -Filter "*.lnk" -Recurse -ErrorAction SilentlyContinue | Where-Object {
+                $_.Name -like $pattern
+            } | ForEach-Object {
+                try { Remove-Item -Path $_.FullName -Force -ErrorAction Stop; $removedCount++ } catch {
+                    Write-Warning "wintoolkit-modules\20-Module.UI.ps1, Remove-ShortcutsByNamePattern: $($_.Exception.Message)"
+                }
+            }
+        }
+    }
+
+    if ($AlsoRemoveFromTaskbarPins) {
+        $taskbarKeys = @(
+            "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband"
+        )
+        foreach ($keyPath in $taskbarKeys) {
+            if (-not (Test-Path $keyPath)) { continue }
+            try {
+                $values = Get-ItemProperty -Path $keyPath -ErrorAction SilentlyContinue
+                if ($values) {
+                    foreach ($prop in $values.PSObject.Properties) {
+                        $propName = $prop.Name
+                        $propValue = $prop.Value
+                        if ($propValue -is [string]) {
+                            foreach ($pattern in $NamePatterns) {
+                                if ($propValue -like $pattern) {
+                                    try { Remove-ItemProperty -Path $keyPath -Name $propName -Force -ErrorAction Stop; $removedCount++ } catch {
+                                        Write-Warning "wintoolkit-modules\20-Module.UI.ps1, Remove-ShortcutsByNamePattern (taskbar): $($_.Exception.Message)"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch {
+                Write-Warning "wintoolkit-modules\20-Module.UI.ps1, Remove-ShortcutsByNamePattern (taskbar): $($_.Exception.Message)"
+            }
+        }
+    }
+
+    return $removedCount
+}
+
