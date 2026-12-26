@@ -71,7 +71,6 @@ function GamingToolkit {
         }
         catch {
             Clear-ProgressLine
-            Clear-ProgressLine
             Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.exception01' -Args @($DisplayName, $($_.Exception.Message)))
             return @{ Success = $false }
         }
@@ -179,7 +178,6 @@ function GamingToolkit {
         $result = Invoke-WithSpinner -Activity (Get-SourceTextLoc 'toolText.extra.directxInstallation') -Command $dxPath -TimeoutSeconds $timeout -LogContextKey "Gaming-DirectX"
 
         Clear-ProgressLine
-        Clear-ProgressLine
 
         if ($null -eq $result) {
             Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.directxProcessDidNotStartCorrectly')
@@ -201,7 +199,6 @@ function GamingToolkit {
         }
     }
     catch {
-        Clear-ProgressLine
         Clear-ProgressLine
         Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.errorDuringDirectxInstallation0' -Args @($($_.Exception.Message)))
     }
@@ -292,7 +289,6 @@ function GamingToolkit {
         } -TimeoutSeconds $timeout -UpdateInterval 700
 
         Clear-ProgressLine
-        Clear-ProgressLine
 
         if ($null -eq $result) {
             Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.battleNetProcessDidNotStartProperly')
@@ -321,7 +317,6 @@ function GamingToolkit {
         }
     }
     catch {
-        Clear-ProgressLine
         Clear-ProgressLine
         Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.errorInstallingBattleNet0' -Args @($($_.Exception.Message)))
     }
