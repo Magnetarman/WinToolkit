@@ -1602,6 +1602,26 @@ uiText.dosvcNotRestoredKnownLimitation = Windows Update service dosvc (Delivery 
 uiText.windowsTerminalSettingsOverwrittenBackup0 = Windows Terminal settings overwritten with the distributed version; backup: {0}.
 uiText.existingProfileSaved0 = Existing profile saved in {0}.
 
+uiText.networkMeteredOptimizing0 = Network metered connection block optimization...
+uiText.networkMeteredNoActiveConnection0 = No active Internet connection found for optimization.
+uiText.networkMeteredPrivate0 = Network '{0}' set as PRIVATE.
+uiText.networkMeteredActivated0 = Metered connection ACTIVATED for '{0}'.
+uiText.networkMeteredError0 = Error during network optimization: {0}
+uiText.windowsUpdateSettingsConfiguring0 = Configuring Windows Update settings (Driver, Deferral, No-Reboot)...
+uiText.windowsUpdateSettingsApplied0 = Windows Update settings applied.
+uiText.windowsUpdateSettingsError0 = Error configuring Windows Update: {0}
+uiText.restartWindowsUpdateService0 = Restarting Windows Update service...
+uiText.restartWindowsUpdateServiceSuccess0 = Windows Update service restarted.
+uiText.restartWindowsUpdateServiceError0 = Unable to restart wuauserv: {0}
+uiText.restoreNetworkConnection0 = Restoring network connection...
+uiText.restoreNetworkNoActiveConnection0 = No active Internet connection found for restoration.
+uiText.restoreNetworkPrivate0 = Network '{0}' set as PRIVATE.
+uiText.restoreNetworkMeteredRemoved0 = Metered connection flag REMOVED for '{0}'.
+uiText.restoreNetworkFileSharingEnabled0 = File and printer sharing enabled.
+uiText.restoreNetworkFileSharingError0 = Unable to enable file and printer sharing: {0}
+uiText.restoreNetworkRestored0 = Connection restored on '{0}'.
+uiText.restoreNetworkError0 = Error during network restoration: {0}
+
 # END uiText translations
 
 '@
