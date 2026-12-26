@@ -37,7 +37,7 @@
 # ============================================================================
 
 
-$ProfileVersion = "2.6.0.12"
+$ProfileVersion = "2.6.0.13"
 
 # Fix PowerShell 7 update notification crash on small terminal widths
 $env:POWERSHELL_UPDATECHECK = 'Off'
@@ -46,7 +46,6 @@ $env:POWERSHELL_UPDATECHECK = 'Off'
 $URL_WINTOOLKIT_STABLE = "https://raw.githubusercontent.com/Magnetarman/WinToolkit/refs/heads/main/WinToolkit.ps1"
 $URL_WINTOOLKIT_DEV = "https://raw.githubusercontent.com/Magnetarman/WinToolkit/refs/heads/Dev/WinToolkit.ps1"
 $URL_WINREG = "https://get.activated.win"
-$URL_RustDesk_Setup = "https://raw.githubusercontent.com/Magnetarman/WinStarter/refs/heads/main/Asset/RustDesk/SetRustDesk.ps1"
 $URL_OHMYPOSH_THEME = "https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/atomic.omp.json"
 $URL_PROFILE_DEV = "https://github.com/Magnetarman/WinToolkit/raw/refs/heads/Dev/assets/Microsoft.PowerShell_profile.ps1"
 $URL_IP_API = "https://am.i.mullvad.net/ip"
@@ -1477,17 +1476,6 @@ function WinToolkit-Stable {
 }
 
 
-function SetRustDesk {
-    [CmdletBinding()]
-    param()
-
-    Start-WtIrmAsAdmin -Url $URL_RustDesk_Setup
-
-    Write-Host "🔍 Starting RustDesk configuration..." -ForegroundColor Cyan
-
-}
-
-
 function WinReg {
     [CmdletBinding()]
     param()
@@ -1946,8 +1934,7 @@ function Show-Help {
                 [pscustomobject]@{ Name = 'WinToolkit-GUI'; Color = 'Magenta'; Description = 'Launches WinToolkit (GUI version).' },
                 [pscustomobject]@{ Name = 'SetBranch-Main'; Color = 'Yellow'; Description = 'Switches the environment (Icon and Profile) to main branch.' },
                 [pscustomobject]@{ Name = 'SetBranch-Dev'; Color = 'Yellow'; Description = 'Switches the environment (Icon and Profile) to dev branch.' },
-                [pscustomobject]@{ Name = 'WinReg'; Color = 'Red'; Description = 'Activates Windows/Office (MAS).' },
-                [pscustomobject]@{ Name = 'SetRustDesk'; Color = 'Red'; Description = 'Configures RustDesk for remote control.' }
+                [pscustomobject]@{ Name = 'WinReg'; Color = 'Red'; Description = 'Activates Windows/Office (MAS).' }
             )
         },
         [pscustomobject]@{

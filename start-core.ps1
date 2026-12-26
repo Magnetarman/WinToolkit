@@ -31,8 +31,8 @@ $script:AppConfig = @{
     }
     URLs             = @{
         WingetMSIX        = "https://aka.ms/getwinget"
-        PowerToysConfig   = "https://github.com/Magnetarman/WinToolkit/raw/refs/heads/main/Asset/PowerToys.zip"
-        NilesoftConfig    = "https://github.com/Magnetarman/WinToolkit/raw/refs/heads/main/Asset/NilesoftShell.zip"
+        PowerToysConfig   = "https://github.com/Magnetarman/WinToolkit/raw/refs/heads/main/assets/PowerToys.zip"
+        NilesoftConfig    = "https://github.com/Magnetarman/WinToolkit/raw/refs/heads/main/assets/NilesoftShell.zip"
         VCRedistTemplate  = "https://aka.ms/vs/17/release/vc_redist.{0}.exe"
         WingetCliRelease  = "https://api.github.com/repos/microsoft/winget-cli/releases/latest"
         GitRelease        = "https://api.github.com/repos/git-for-windows/git/releases/latest"
