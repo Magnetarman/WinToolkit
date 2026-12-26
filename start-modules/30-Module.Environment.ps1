@@ -634,7 +634,7 @@ function Invoke-StartUpdateServices {
 function Set-NetworkMeteredBlock {
     <#
     .SYNOPSIS
-    Attiva il blocco connessione a consumo sulla rete attiva e imposta il profilo come privato.
+    Activates metered connection block on the active network and sets the profile as private.
     #>
     Write-StyledMessage -Type Info -Text "🌐 Ottimizzazione rete per blocco connessione a consumo..."
     $activeProfile = Get-NetConnectionProfile | Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' }
@@ -660,7 +660,7 @@ function Set-NetworkMeteredBlock {
 function Set-WindowsUpdateSettings {
     <#
     .SYNOPSIS
-    Configura impostazioni Windows Update: deferral, driver, no auto reboot.
+    Configures Windows Update settings: deferral, driver, no auto reboot.
     #>
     Write-StyledMessage -Type Info -Text "⚡ Configurazione impostazioni Windows Update (Driver, Deferral, No-Reboot)..."
     $regPaths = @{
@@ -695,7 +695,7 @@ function Set-WindowsUpdateSettings {
 function Restart-WindowsUpdateService {
     <#
     .SYNOPSIS
-    Riavvia il servizio Windows Update per applicare le modifiche.
+    Restarts the Windows Update service to apply changes.
     #>
     Write-StyledMessage -Type Info -Text "🔄 Riavvio servizio Windows Update..."
     try {
@@ -711,8 +711,8 @@ function Restart-WindowsUpdateService {
 function Restore-NetworkConnection {
     <#
     .SYNOPSIS
-    Ripristina la connessione: rimuove il flag connessione a consumo, imposta la rete come PRIVATA
-    e attiva la condivisione file e stampanti.
+    Restores the connection: removes the metered connection flag, sets the network as PRIVATE
+    and enables file and printer sharing.
     #>
     Write-StyledMessage -Type Info -Text "🔌 Ripristino connessione di rete..."
     $activeProfile = Get-NetConnectionProfile | Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' }
