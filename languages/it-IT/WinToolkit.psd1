@@ -193,6 +193,7 @@ script.Uninstall-Office = Rimuovi Office
 script.VideoDriverReinstall = Reinstalla Driver Video
 script.WinBackupDriver = Backup Driver PC
 script.WinCleaner = Pulizia File Temporanei
+script.WinDebloat = System Debloat & Ottimizzazione
 script.WinExportLog = Esporta Log WinToolkit
 script.WinReinstallStore = Winget/WinStore Reset
 script.WinRepairToolkit = Riparazione Windows
