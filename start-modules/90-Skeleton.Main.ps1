@@ -80,18 +80,18 @@ function Invoke-WinToolkitSetup {
             New-SetupStep -Name 'Hosts file' -Run { Repair-HostsFileIfNeeded }
             New-SetupStep -Name 'App Installer' -Run { Repair-AppInstaller }
             New-SetupStep -Name 'WinGet' -Run { Initialize-Winget } -Blocking
-            New-SetupStep -Name 'Git' -Run { Install-GitPackage }
+            New-SetupStep -Name 'Blocco connessione a consumo' -Run { Set-NetworkMeteredBlock }
+            New-SetupStep -Name 'Impostazioni Windows Update' -Run { Set-WindowsUpdateSettings }
+            New-SetupStep -Name 'Riavvio servizio WU' -Run { Restart-WindowsUpdateService }
             New-SetupStep -Name 'Windows Terminal' -Run { Install-WindowsTerminalApp }
             New-SetupStep -Name 'Default terminal' -Run { Set-WindowsTerminalAsDefault } `
                 -When { Test-WindowsTerminalInstalled }
             New-SetupStep -Name 'PowerShell environment' -Run { Install-PspEnvironment }
-            # Not a Blocking step: when elevation switched account, the tools went
-            # into the administrator profile. The alignment is best effort and a
-            # failure degrades to a warning (S-4).
             New-SetupStep -Name 'User scope alignment' -Run { Sync-UserScopeWithInstalledTools } `
                 -When { (Get-ToolkitOriginalUserContext).AccountSwitched }
             New-SetupStep -Name 'Desktop shortcut' -Run { New-ToolkitDesktopShortcut } `
                 -When { (Test-WindowsTerminalInstalled) -and (Test-CommandExists -Name 'pwsh') }
+            New-SetupStep -Name 'Ripristino connessione' -Run { Restore-NetworkConnection }
         )
 
         # Windows Update services are suspended for the installer phase and always

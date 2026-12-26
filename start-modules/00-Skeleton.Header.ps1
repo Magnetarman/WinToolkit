@@ -81,6 +81,8 @@ $script:AppConfig = @{
         # --- Branch-dependent URLs are assigned from $script:Branch below ---
         # --- Branch-independent (aka.ms / third-party release APIs) ---
         WingetMSIX        = "https://aka.ms/getwinget"
+        PowerToysConfig   = "https://github.com/Magnetarman/WinToolkit/raw/refs/heads/main/Asset/PowerToys.zip"
+        NilesoftConfig    = "https://github.com/Magnetarman/WinToolkit/raw/refs/heads/main/Asset/NilesoftShell.zip"
         # VCRedistTemplate is a composite format string: {0} is the architecture
         # token (x64, x86 or arm64) resolved by Get-ArchitectureSpecificValue.
         VCRedistTemplate  = "https://aka.ms/vs/17/release/vc_redist.{0}.exe"

@@ -630,3 +630,118 @@ function Invoke-StartUpdateServices {
 # check are no longer performed here. They are now handled upstream in
 # start.ps1, which blocks dependency installation and start-core until
 # Windows updates are fully completed.
+
+function Set-NetworkMeteredBlock {
+    <#
+    .SYNOPSIS
+    Attiva il blocco connessione a consumo sulla rete attiva e imposta il profilo come privato.
+    #>
+    Write-StyledMessage -Type Info -Text "🌐 Ottimizzazione rete per blocco connessione a consumo..."
+    $activeProfile = Get-NetConnectionProfile | Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' }
+    if (-not $activeProfile) {
+        Write-StyledMessage -Type Warning -Text "⚠️ Nessuna connessione attiva a Internet trovata per l'ottimizzazione."
+        return New-StepResult -Success $true -Skipped -Message 'Nessuna connessione attiva a Internet.'
+    }
+    $networkName = $activeProfile.Name
+    $interfaceIndex = $activeProfile.InterfaceIndex
+    $regPathMetered = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\NetworkList\Profiles\$($activeProfile.InstanceGuid)"
+    try {
+        Set-NetConnectionProfile -InterfaceIndex $interfaceIndex -NetworkCategory Private -ErrorAction Stop
+        Write-StyledMessage -Type Success -Text "✅ Rete '$networkName' impostata come PRIVATA."
+        Set-ItemProperty -Path $regPathMetered -Name "Cost" -Value 2 -ErrorAction Stop
+        Write-StyledMessage -Type Success -Text "✅ Connessione a consumo ATTIVATA per '$networkName'."
+        return New-StepResult -Success $true -Changed $true -Message "Blocco connessione a consumo attivato su '$networkName'."
+    } catch {
+        Write-StyledMessage -Type Warning -Text "⚠️ Errore durante l'ottimizzazione rete: $($_.Exception.Message)"
+        return New-StepResult -Success $false -Message $_.Exception.Message
+    }
+}
+
+function Set-WindowsUpdateSettings {
+    <#
+    .SYNOPSIS
+    Configura impostazioni Windows Update: deferral, driver, no auto reboot.
+    #>
+    Write-StyledMessage -Type Info -Text "⚡ Configurazione impostazioni Windows Update (Driver, Deferral, No-Reboot)..."
+    $regPaths = @{
+        UX     = "HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings"
+        Meta   = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Device Metadata"
+        Driver = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\DriverSearching"
+        WU     = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate"
+        AU     = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU"
+    }
+    foreach ($path in $regPaths.Values) {
+        if (-not (Test-Path $path)) { $null = New-Item -Path $path -Force }
+    }
+    try {
+        Set-ItemProperty -Path $regPaths.UX -Name "BranchReadinessLevel" -Type DWord -Value 20 -Force
+        Set-ItemProperty -Path $regPaths.UX -Name "DeferFeatureUpdatesPeriodInDays" -Type DWord -Value 365 -Force
+        Set-ItemProperty -Path $regPaths.UX -Name "DeferQualityUpdatesPeriodInDays" -Type DWord -Value 4 -Force
+        Set-ItemProperty -Path $regPaths.Meta -Name "PreventDeviceMetadataFromNetwork" -Type DWord -Value 1 -Force
+        Set-ItemProperty -Path $regPaths.Driver -Name "DontPromptForWindowsUpdate" -Type DWord -Value 1 -Force
+        Set-ItemProperty -Path $regPaths.Driver -Name "DontSearchWindowsUpdate" -Type DWord -Value 1 -Force
+        Set-ItemProperty -Path $regPaths.Driver -Name "DriverUpdateWizardWuSearchEnabled" -Type DWord -Value 0 -Force
+        Set-ItemProperty -Path $regPaths.WU -Name "ExcludeWUDriversInQualityUpdate" -Type DWord -Value 1 -Force
+        Set-ItemProperty -Path $regPaths.AU -Name "NoAutoRebootWithLoggedOnUsers" -Type DWord -Value 1 -Force
+        Set-ItemProperty -Path $regPaths.AU -Name "AUPowerManagement" -Type DWord -Value 0 -Force
+        Write-StyledMessage -Type Success -Text "✅ Impostazioni Windows Update applicate."
+        return New-StepResult -Success $true -Changed $true -Message 'Impostazioni Windows Update configurate.'
+    } catch {
+        Write-StyledMessage -Type Warning -Text "⚠️ Errore configurazione Windows Update: $($_.Exception.Message)"
+        return New-StepResult -Success $false -Message $_.Exception.Message
+    }
+}
+
+function Restart-WindowsUpdateService {
+    <#
+    .SYNOPSIS
+    Riavvia il servizio Windows Update per applicare le modifiche.
+    #>
+    Write-StyledMessage -Type Info -Text "🔄 Riavvio servizio Windows Update..."
+    try {
+        Restart-Service -Name wuauserv -Force -ErrorAction SilentlyContinue
+        Write-StyledMessage -Type Success -Text "✅ Servizio Windows Update riavviato."
+        return New-StepResult -Success $true -Changed $true -Message 'Servizio Windows Update riavviato.'
+    } catch {
+        Write-StyledMessage -Type Warning -Text "⚠️ Impossibile riavviare wuauserv: $($_.Exception.Message)"
+        return New-StepResult -Success $false -Message $_.Exception.Message
+    }
+}
+
+function Restore-NetworkConnection {
+    <#
+    .SYNOPSIS
+    Ripristina la connessione: rimuove il flag connessione a consumo, imposta la rete come PRIVATA
+    e attiva la condivisione file e stampanti.
+    #>
+    Write-StyledMessage -Type Info -Text "🔌 Ripristino connessione di rete..."
+    $activeProfile = Get-NetConnectionProfile | Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' }
+    if (-not $activeProfile) {
+        Write-StyledMessage -Type Warning -Text "⚠️ Nessuna connessione attiva a Internet trovata per il ripristino."
+        return New-StepResult -Success $true -Skipped -Message 'Nessuna connessione attiva a Internet.'
+    }
+    $networkName = $activeProfile.Name
+    $interfaceIndex = $activeProfile.InterfaceIndex
+    $regPathMetered = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\NetworkList\Profiles\$($activeProfile.InstanceGuid)"
+    try {
+        Set-NetConnectionProfile -InterfaceIndex $interfaceIndex -NetworkCategory Private -ErrorAction Stop
+        Write-StyledMessage -Type Success -Text "✅ Rete '$networkName' impostata come PRIVATA."
+        Set-ItemProperty -Path $regPathMetered -Name "Cost" -Value 1 -ErrorAction Stop
+        Write-StyledMessage -Type Success -Text "✅ Flag connessione a consumo RIMOSSO per '$networkName'."
+        try {
+            Enable-NetFirewallRule -DisplayGroup "Condivisione file e stampanti" -ErrorAction Stop | Out-Null
+            Write-StyledMessage -Type Success -Text "✅ Condivisione file e stampanti attivata."
+        } catch {
+            try {
+                Enable-NetFirewallRule -DisplayGroup "File and Printer Sharing" -ErrorAction Stop | Out-Null
+                Write-StyledMessage -Type Success -Text "✅ Condivisione file e stampanti attivata."
+            } catch {
+                Write-StyledMessage -Type Warning -Text "⚠️ Impossibile attivare la condivisione file e stampanti: $($_.Exception.Message)"
+            }
+        }
+        return New-StepResult -Success $true -Changed $true -Message "Connessione ripristinata su '$networkName'."
+    } catch {
+        Write-StyledMessage -Type Warning -Text "⚠️ Errore durante il ripristino rete: $($_.Exception.Message)"
+        return New-StepResult -Success $false -Message $_.Exception.Message
+    }
+}

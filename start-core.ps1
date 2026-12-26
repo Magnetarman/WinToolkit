@@ -4,7 +4,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $script:Branch = 'Dev'
-$ToolkitVersion = "2.6.0 (Build 5)"
+$ToolkitVersion = "Work In Progress"
 $GitHubRepoRawBase = @{
     Dev  = "https://raw.githubusercontent.com/Magnetarman/WinToolkit/refs/heads/Dev"
     main = "https://raw.githubusercontent.com/Magnetarman/WinToolkit/refs/heads/main"
@@ -31,6 +31,8 @@ $script:AppConfig = @{
     }
     URLs             = @{
         WingetMSIX        = "https://aka.ms/getwinget"
+        PowerToysConfig   = "https://github.com/Magnetarman/WinToolkit/raw/refs/heads/main/Asset/PowerToys.zip"
+        NilesoftConfig    = "https://github.com/Magnetarman/WinToolkit/raw/refs/heads/main/Asset/NilesoftShell.zip"
         VCRedistTemplate  = "https://aka.ms/vs/17/release/vc_redist.{0}.exe"
         WingetCliRelease  = "https://api.github.com/repos/microsoft/winget-cli/releases/latest"
         GitRelease        = "https://api.github.com/repos/git-for-windows/git/releases/latest"
@@ -745,6 +747,100 @@ function Invoke-StartUpdateServices {
     }
     Write-StyledMessage -Type Success -Text (Get-SourceTextLoc 'uiText.updateServicesRestored')
     return $true
+}
+function Set-NetworkMeteredBlock {
+    Write-StyledMessage -Type Info -Text "🌐 Ottimizzazione rete per blocco connessione a consumo..."
+    $activeProfile = Get-NetConnectionProfile | Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' }
+    if (-not $activeProfile) {
+        Write-StyledMessage -Type Warning -Text "⚠️ Nessuna connessione attiva a Internet trovata per l'ottimizzazione."
+        return New-StepResult -Success $true -Skipped -Message 'Nessuna connessione attiva a Internet.'
+    }
+    $networkName = $activeProfile.Name
+    $interfaceIndex = $activeProfile.InterfaceIndex
+    $regPathMetered = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\NetworkList\Profiles\$($activeProfile.InstanceGuid)"
+    try {
+        Set-NetConnectionProfile -InterfaceIndex $interfaceIndex -NetworkCategory Private -ErrorAction Stop
+        Write-StyledMessage -Type Success -Text "✅ Rete '$networkName' impostata come PRIVATA."
+        Set-ItemProperty -Path $regPathMetered -Name "Cost" -Value 2 -ErrorAction Stop
+        Write-StyledMessage -Type Success -Text "✅ Connessione a consumo ATTIVATA per '$networkName'."
+        return New-StepResult -Success $true -Changed $true -Message "Blocco connessione a consumo attivato su '$networkName'."
+    } catch {
+        Write-StyledMessage -Type Warning -Text "⚠️ Errore durante l'ottimizzazione rete: $($_.Exception.Message)"
+        return New-StepResult -Success $false -Message $_.Exception.Message
+    }
+}
+function Set-WindowsUpdateSettings {
+    Write-StyledMessage -Type Info -Text "⚡ Configurazione impostazioni Windows Update (Driver, Deferral, No-Reboot)..."
+    $regPaths = @{
+        UX     = "HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings"
+        Meta   = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Device Metadata"
+        Driver = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\DriverSearching"
+        WU     = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate"
+        AU     = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU"
+    }
+    foreach ($path in $regPaths.Values) {
+        if (-not (Test-Path $path)) { $null = New-Item -Path $path -Force }
+    }
+    try {
+        Set-ItemProperty -Path $regPaths.UX -Name "BranchReadinessLevel" -Type DWord -Value 20 -Force
+        Set-ItemProperty -Path $regPaths.UX -Name "DeferFeatureUpdatesPeriodInDays" -Type DWord -Value 365 -Force
+        Set-ItemProperty -Path $regPaths.UX -Name "DeferQualityUpdatesPeriodInDays" -Type DWord -Value 4 -Force
+        Set-ItemProperty -Path $regPaths.Meta -Name "PreventDeviceMetadataFromNetwork" -Type DWord -Value 1 -Force
+        Set-ItemProperty -Path $regPaths.Driver -Name "DontPromptForWindowsUpdate" -Type DWord -Value 1 -Force
+        Set-ItemProperty -Path $regPaths.Driver -Name "DontSearchWindowsUpdate" -Type DWord -Value 1 -Force
+        Set-ItemProperty -Path $regPaths.Driver -Name "DriverUpdateWizardWuSearchEnabled" -Type DWord -Value 0 -Force
+        Set-ItemProperty -Path $regPaths.WU -Name "ExcludeWUDriversInQualityUpdate" -Type DWord -Value 1 -Force
+        Set-ItemProperty -Path $regPaths.AU -Name "NoAutoRebootWithLoggedOnUsers" -Type DWord -Value 1 -Force
+        Set-ItemProperty -Path $regPaths.AU -Name "AUPowerManagement" -Type DWord -Value 0 -Force
+        Write-StyledMessage -Type Success -Text "✅ Impostazioni Windows Update applicate."
+        return New-StepResult -Success $true -Changed $true -Message 'Impostazioni Windows Update configurate.'
+    } catch {
+        Write-StyledMessage -Type Warning -Text "⚠️ Errore configurazione Windows Update: $($_.Exception.Message)"
+        return New-StepResult -Success $false -Message $_.Exception.Message
+    }
+}
+function Restart-WindowsUpdateService {
+    Write-StyledMessage -Type Info -Text "🔄 Riavvio servizio Windows Update..."
+    try {
+        Restart-Service -Name wuauserv -Force -ErrorAction SilentlyContinue
+        Write-StyledMessage -Type Success -Text "✅ Servizio Windows Update riavviato."
+        return New-StepResult -Success $true -Changed $true -Message 'Servizio Windows Update riavviato.'
+    } catch {
+        Write-StyledMessage -Type Warning -Text "⚠️ Impossibile riavviare wuauserv: $($_.Exception.Message)"
+        return New-StepResult -Success $false -Message $_.Exception.Message
+    }
+}
+function Restore-NetworkConnection {
+    Write-StyledMessage -Type Info -Text "🔌 Ripristino connessione di rete..."
+    $activeProfile = Get-NetConnectionProfile | Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' }
+    if (-not $activeProfile) {
+        Write-StyledMessage -Type Warning -Text "⚠️ Nessuna connessione attiva a Internet trovata per il ripristino."
+        return New-StepResult -Success $true -Skipped -Message 'Nessuna connessione attiva a Internet.'
+    }
+    $networkName = $activeProfile.Name
+    $interfaceIndex = $activeProfile.InterfaceIndex
+    $regPathMetered = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\NetworkList\Profiles\$($activeProfile.InstanceGuid)"
+    try {
+        Set-NetConnectionProfile -InterfaceIndex $interfaceIndex -NetworkCategory Private -ErrorAction Stop
+        Write-StyledMessage -Type Success -Text "✅ Rete '$networkName' impostata come PRIVATA."
+        Set-ItemProperty -Path $regPathMetered -Name "Cost" -Value 1 -ErrorAction Stop
+        Write-StyledMessage -Type Success -Text "✅ Flag connessione a consumo RIMOSSO per '$networkName'."
+        try {
+            Enable-NetFirewallRule -DisplayGroup "Condivisione file e stampanti" -ErrorAction Stop | Out-Null
+            Write-StyledMessage -Type Success -Text "✅ Condivisione file e stampanti attivata."
+        } catch {
+            try {
+                Enable-NetFirewallRule -DisplayGroup "File and Printer Sharing" -ErrorAction Stop | Out-Null
+                Write-StyledMessage -Type Success -Text "✅ Condivisione file e stampanti attivata."
+            } catch {
+                Write-StyledMessage -Type Warning -Text "⚠️ Impossibile attivare la condivisione file e stampanti: $($_.Exception.Message)"
+            }
+        }
+        return New-StepResult -Success $true -Changed $true -Message "Connessione ripristinata su '$networkName'."
+    } catch {
+        Write-StyledMessage -Type Warning -Text "⚠️ Errore durante il ripristino rete: $($_.Exception.Message)"
+        return New-StepResult -Success $false -Message $_.Exception.Message
+    }
 }
 function Get-WinGetExecutable {
     $aliasPath = "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe"
@@ -1486,47 +1582,6 @@ function Test-VCRedistInstalled {
         Test-VCRedistRuntime -RuntimeName $item.Runtime -DllPath $item.DllPath
     }
     return -not ($results -contains $false)
-}
-function Install-GitPackage {
-    Write-StyledMessage -Type Info -Text (Get-SourceTextLoc 'uiText.verifyGitInstallation')
-    Update-EnvironmentPath
-    if (Get-Command git -ErrorAction SilentlyContinue) {
-        Write-StyledMessage -Type Success -Text (Get-SourceTextLoc 'uiText.gitAlreadyInstalled')
-        return New-StepResult -Success $true -Message 'Git is already installed.'
-    }
-    Write-StyledMessage -Type Info -Text (Get-SourceTextLoc 'uiText.gitInstallation')
-    if (Get-Command winget -ErrorAction SilentlyContinue) {
-        $result = Invoke-WingetInstall -Id 'Git.Git'
-        if ($result.Accepted) {
-            Update-EnvironmentPath
-            if (Wait-Until -Condition { Test-CommandExists -Name git } -TimeoutSeconds 15 -IntervalMs 1000) {
-                Write-StyledMessage -Type Success -Text (Get-SourceTextLoc 'uiText.gitInstalledViaWinget')
-                return New-StepResult -Success $true -Changed $true -Message 'Git installed via WinGet.'
-            }
-        }
-    }
-    try {
-        Write-StyledMessage -Type Info -Text (Get-SourceTextLoc 'uiText.fallbackDownloadGitFromGitHub')
-        Write-StyledMessage -Type Info -Text (Get-SourceTextLoc 'uiText.runningGitInstaller')
-        $assetPattern = Get-ArchitectureSpecificValue -X64 '64-bit\.exe$' -X86 '32-bit\.exe$' -ARM64 'arm64\.exe$'
-        $installResult = Install-FromGitHubRelease -ReleaseApiUrl $script:AppConfig.URLs.GitRelease `
-            -AssetPattern $assetPattern -ExecutablePath '{INSTALLER}' `
-            -InstallerArguments @('/SILENT', '/NORESTART', '/CLOSEAPPLICATIONS')
-        if ($installResult.Success) {
-            Update-EnvironmentPath
-            Write-StyledMessage -Type Success -Text (Get-SourceTextLoc 'uiText.gitInstalledSuccessfully')
-            return New-StepResult -Success $true -Changed $true -Message 'Git installed from the official GitHub release.'
-        }
-        Write-StyledMessage -Type Error -Text (Get-SourceTextLoc 'uiText.installationFailedCode0' -Args @($installResult.ExitCode))
-        if ($installResult.PSObject.Properties.Name -contains 'Error' -and $installResult.Error) {
-            Write-ToolkitLog -Level 'ERROR' -Message "Git installer fallback error: $($installResult.Error)"
-        }
-        return New-StepResult -Success $false -Message "The Git installer returned exit code $($installResult.ExitCode)."
-    }
-    catch {
-        Write-StyledMessage -Type Error -Text (Get-SourceTextLoc 'uiText.gitInstallationError0' -Args @($_.Exception.Message))
-        return New-StepResult -Success $false -Message $_.Exception.Message
-    }
 }
 function Install-PowerShellCore {
     Write-StyledMessage -Type Info -Text (Get-SourceTextLoc 'uiText.checkingPowershell7')
@@ -2514,7 +2569,9 @@ function Invoke-WinToolkitSetup {
             New-SetupStep -Name 'Hosts file' -Run { Repair-HostsFileIfNeeded }
             New-SetupStep -Name 'App Installer' -Run { Repair-AppInstaller }
             New-SetupStep -Name 'WinGet' -Run { Initialize-Winget } -Blocking
-            New-SetupStep -Name 'Git' -Run { Install-GitPackage }
+            New-SetupStep -Name 'Blocco connessione a consumo' -Run { Set-NetworkMeteredBlock }
+            New-SetupStep -Name 'Impostazioni Windows Update' -Run { Set-WindowsUpdateSettings }
+            New-SetupStep -Name 'Riavvio servizio WU' -Run { Restart-WindowsUpdateService }
             New-SetupStep -Name 'Windows Terminal' -Run { Install-WindowsTerminalApp }
             New-SetupStep -Name 'Default terminal' -Run { Set-WindowsTerminalAsDefault } `
                 -When { Test-WindowsTerminalInstalled }
@@ -2523,6 +2580,7 @@ function Invoke-WinToolkitSetup {
                 -When { (Get-ToolkitOriginalUserContext).AccountSwitched }
             New-SetupStep -Name 'Desktop shortcut' -Run { New-ToolkitDesktopShortcut } `
                 -When { (Test-WindowsTerminalInstalled) -and (Test-CommandExists -Name 'pwsh') }
+            New-SetupStep -Name 'Ripristino connessione' -Run { Restore-NetworkConnection }
         )
         Invoke-StopUpdateServices
         foreach ($step in $steps) {

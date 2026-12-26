@@ -820,6 +820,48 @@ toolText.wsusSettingsNotPresent = WSUS settings not present.
 toolText.wsusSettingsRemoved = WSUS settings removed.
 toolText.youCanTryAnAlternativeMethodOrManualRemoval = You can try an alternative method or manual removal.
 
+# BEGIN debloat translations
+toolText.applyingFileExplorerPersonalizations = Applying File Explorer personalizations...
+toolText.appInstalling = Installing {0}...
+toolText.appInstalled = {0} installed.
+toolText.appNotInstalled = {0} not installed (exit {1}).
+toolText.advancedSystemTweaksApplied = Advanced system tweaks applied.
+toolText.advancedTweaksApplied = Advanced tweaks applied.
+toolText.copilotComponentsRemoved = Copilot components removed.
+toolText.copilotShortcutsRemoved = Copilot shortcuts removed.
+toolText.customAssetDeploymentCompleted = Custom asset deployment completed.
+toolText.deployingCustomAssets = Deploying custom configuration assets...
+toolText.errorApplyingExplorerRegistryKeys = Error applying registry keys (Explorer): {0}.
+toolText.errorDeployingNilesoftShellConfig = Error deploying Nilesoft Shell configuration: {0}.
+toolText.errorDeployingOhMyPoshTheme = Error deploying Oh My Posh theme: {0}.
+toolText.errorDeployingPowerShellProfile = Error deploying PowerShell profile: {0}.
+toolText.errorDeployingPowerToysConfigs = Error deploying PowerToys configurations: {0}.
+toolText.errorDeployingTerminalSettings = Error deploying Terminal settings: {0}.
+toolText.errorDisablingCopilot = Error disabling Copilot: {0}.
+toolText.errorDuringAdvancedTweaks = Error during advanced tweaks: {0}.
+toolText.errorRestartingExplorer = Error restarting Explorer.exe: {0}.
+toolText.errorRemovingCopilotShortcuts = Error removing Copilot shortcuts: {0}.
+toolText.errorRemovingTeamsFree = Error removing Teams Free: {0}.
+toolText.explorerNotActiveAfterRestart = Explorer.exe is not active after restart.
+toolText.explorerRestartAttemptedUncertain = Explorer.exe restart attempted, uncertain state.
+toolText.explorerRestarted = Explorer.exe restarted.
+toolText.explorerRestartedSuccessfully = Explorer.exe restarted successfully.
+toolText.fileExplorerPersonalizationsApplied = File Explorer personalizations applied.
+toolText.microsoftTeamsRemoved = Microsoft Teams (Free) removed.
+toolText.nilesoftShellConfigDeployed = Nilesoft Shell configuration deployed.
+toolText.ohMyPoshThemeDeployed = Oh My Posh theme deployed.
+toolText.powerShellProfileDeployed = PowerShell profile deployed.
+toolText.powerToysConfigsDeployed = PowerToys configurations deployed.
+toolText.requiredAppInstallation = Starting required app installation...
+toolText.requiredAppInstallationCompleted = Required app installation completed.
+toolText.restartingExplorer = Reliably restarting Explorer.exe...
+toolText.runningAdvancedTweaks = Running advanced system tweaks (Copilot, IPv4, classic menu)...
+toolText.terminalSettingsDeployedFor = Terminal settings deployed for {0}.
+toolText.unableToDisableWSearch = Unable to disable WSearch: {0}.
+toolText.windowsSearchDisabled = Windows Search disabled.
+toolText.winGetNotAvailableSkipping = WinGet not available, skipping {0}.
+# END debloat translations
+
 # END toolText translations
 
 
