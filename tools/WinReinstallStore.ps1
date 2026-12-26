@@ -133,7 +133,7 @@ function WinReinstallStore {
         }
 
         try {
-            # Disinstalla versioni precedenti (entrambi i vecchi ID)
+            # Uninstall previous versions (both old IDs)
             foreach ($oldId in @('MartiCliment.UniGetUI', 'Devolutions.UniGetUI')) {
                 $null = Invoke-WithSpinner -Activity (Get-SourceTextLoc 'toolText.extra.uninstallation0' -Args @($oldId)) -Command $wingetExe -Arguments @('uninstall', '--exact', '--id', $oldId, '--silent', '--disable-interactivity') -TimeoutSeconds 120 -LogContextKey "Store-UniGet-Uninstall"
                 Clear-ProgressLine
@@ -150,7 +150,7 @@ function WinReinstallStore {
             if ($isSuccess) {
                 Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.unigetUiInstalledSuccessfully')
                 try {
-                    # Rimuove avvio automatico da registro (tutti i nomi noti: vecchio WingetUI e nuovo UniGetUI)
+                    # Remove auto-start from registry (all known names: old WingetUI and new UniGetUI)
                     $regPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
                     foreach ($runName in @('WingetUI', 'UniGetUI', 'UniGet UI')) {
                         if (Get-ItemProperty -Path $regPath -Name $runName -ErrorAction SilentlyContinue) {
@@ -158,7 +158,7 @@ function WinReinstallStore {
                             Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.autostart0RemovedFromRegistry' -Args @($runName))
                         }
                     }
-                    # Rimuove collegamenti dalla cartella Startup
+                    # Remove shortcuts from Startup folder
                     Remove-ShortcutsByNamePattern -NamePatterns @('UniGetUI.lnk', 'WingetUI.lnk', 'UniGet UI.lnk')
                 }
                 catch {
