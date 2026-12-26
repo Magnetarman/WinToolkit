@@ -25,6 +25,36 @@ function Get-WingetExecutable {
 }
 
 
+function Set-BlockWindowsUpdateDrivers {
+    <#
+    .SYNOPSIS
+        Blocks automatic driver updates via Windows Update.
+    .DESCRIPTION
+        Sets ExcludeWUDriversInQualityUpdate registry key and runs gpupdate /force.
+    #>
+    [CmdletBinding()]
+    param([string]$LogContextKey = 'Video-GPUpdate')
+
+    Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.blockingAutomaticDriversFromWindowsUpdate')
+    try {
+        Set-RegistryValue -Path $AppConfig.Registry.WindowsUpdatePolicies -Name "ExcludeWUDriversInQualityUpdate" -Value 1
+        Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.driverWuLockSet')
+        $gpupdateResult = Invoke-WithSpinner -Activity (Get-SourceTextLoc 'toolText.extra.groupPolicyUpdateMayTake12Minutes') -Command 'gpupdate.exe' -Arguments '/force' -LogContextKey $LogContextKey -TimeoutSeconds 180
+        if ($gpupdateResult -and $gpupdateResult.ExitCode -eq 0) {
+            Write-StyledMessage -Type 'Success' -Text ((Get-SourceTextLoc 'toolText.updatedGroupPolicy'))
+        }
+        elseif ($gpupdateResult) {
+            Write-StyledMessage -Type 'Warning' -Text ((Get-SourceTextLoc 'toolText.gpupdateCompletedWithCode0IContinueAnyway' -Args @($($gpupdateResult.ExitCode))))
+        }
+        else {
+            Write-StyledMessage -Type 'Warning' -Text ((Get-SourceTextLoc 'toolText.gpupdateDidNotRespondIContinueAnyway'))
+        }
+    }
+    catch {
+        Write-StyledMessage -Type 'Warning' -Text ((Get-SourceTextLoc 'toolText.driverWuBlockError0IContinueAnyway' -Args @($($_.Exception.Message))))
+    }
+}
+
 function Start-AppxSilentProcess {
     <#
     .SYNOPSIS
