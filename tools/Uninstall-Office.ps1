@@ -285,7 +285,7 @@ function Uninstall-Office {
 
     try {
         Write-StyledMessage -Type 'Warning' -Text ("🗑️ " + (Get-SourceTextLoc 'toolText.startingCompleteMicrosoftOfficeRemoval'))
-        Stop-ToolkitProcesses -ProcessNames @('winword', 'excel', 'powerpnt', 'outlook', 'onenote', 'msaccess', 'visio', 'lync')
+        Stop-OfficeProcesses
 
         Write-StyledMessage -Type 'Info' -Text ("🔍 " + (Get-SourceTextLoc 'toolText.windowsVersionDetection'))
         $windowsVersion = Get-WindowsVersion

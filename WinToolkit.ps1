@@ -3426,6 +3426,116 @@ function Get-LocalUserProfiles {
     return Get-ChildItem "C:\Users" -Directory -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -notmatch '^(Public|Default|Default User|All Users)$' }
 }
+function VcardAnalizer {
+    [CmdletBinding()]
+    param(
+        [string]$OverridesPath
+    )
+    $assetCacheDir = Join-Path $AppConfig.Paths.Root 'assets'
+    if (-not (Test-Path $assetCacheDir)) {
+        $null = New-Item -Path $assetCacheDir -ItemType Directory -Force
+    }
+    $defaultLocalOverrides = Join-Path $assetCacheDir 'DriverOverrides.json'
+    $resolvedOverridesPath = if ($OverridesPath) { $OverridesPath } else { $defaultLocalOverrides }
+    $analysis = [pscustomobject]@{
+        Cards               = @()
+        Matches             = @()
+        PrimaryManufacturer = 'Unknown'
+        OverridesLoaded     = $false
+        OverridesSource     = $resolvedOverridesPath
+    }
+    try {
+        $cards = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue
+        foreach ($card in $cards) {
+            $name = [string]$card.Name
+            $caption = [string]$card.Caption
+            $pnpId = [string]$card.PNPDeviceID
+            $manufacturer = 'Unknown'
+            if ($name -match 'NVIDIA|GeForce|Quadro|Tesla' -or $caption -match 'NVIDIA') { $manufacturer = 'NVIDIA' }
+            elseif ($name -match 'AMD|Radeon|ATI' -or $caption -match 'AMD|ATI') { $manufacturer = 'AMD' }
+            elseif ($name -match 'Intel|Iris|UHD|HD Graphics' -or $caption -match 'Intel') { $manufacturer = 'Intel' }
+            $analysis.Cards += [pscustomobject]@{
+                Name         = $name
+                Caption      = $caption
+                PnpDeviceID  = $pnpId
+                Manufacturer = $manufacturer
+            }
+        }
+    }
+    catch {
+        Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'uiText.gpuAnalysisErrorReadingWin32Videocontroller0' -Args @($($_.Exception.Message)))
+    }
+    if ($analysis.Cards.Count -gt 0) {
+        $analysis.PrimaryManufacturer = ($analysis.Cards | Select-Object -First 1).Manufacturer
+    }
+    $overrides = @()
+    $remoteUrl = $AppConfig.URLs.DriverOverridesJson
+    try {
+        if (Invoke-ToolkitDownload -Uri $remoteUrl -OutputPath $defaultLocalOverrides -Description 'Driver Overrides JSON') {
+            $resolvedOverridesPath = $defaultLocalOverrides
+            $analysis.OverridesSource = $resolvedOverridesPath
+        }
+    }
+    catch {
+        Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'uiText.driveroverridesJsonDownloadFailedUseLocalCacheIfAvailable')
+    }
+    if (Test-Path $resolvedOverridesPath) {
+        try {
+            $jsonRaw = Get-Content -Path $resolvedOverridesPath -Raw -Encoding UTF8
+            $parsed = $jsonRaw | ConvertFrom-Json -ErrorAction Stop
+            if ($parsed -is [System.Array]) { $overrides = $parsed }
+            elseif ($parsed) { $overrides = @($parsed) }
+            $analysis.OverridesLoaded = $true
+        }
+        catch {
+            Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'uiText.invalidDriveroverridesJson0' -Args @($($_.Exception.Message)))
+        }
+    }
+    else {
+        Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'uiText.driveroverridesJsonNotFoundIn0' -Args @($resolvedOverridesPath))
+    }
+    foreach ($gpu in $analysis.Cards) {
+        foreach ($ovr in $overrides) {
+            $namePattern = [string]$ovr.NamePattern
+            $pnpPattern = [string]$ovr.PnpIdPattern
+            $manufacturer = [string]$ovr.Manufacturer
+            $nameMatches = $false
+            $pnpMatches = $false
+            $mfrMatches = $false
+            if (-not [string]::IsNullOrWhiteSpace($namePattern) -and -not [string]::IsNullOrWhiteSpace($gpu.Name)) {
+                $nameMatches = $gpu.Name -match $namePattern
+            }
+            if (-not [string]::IsNullOrWhiteSpace($pnpPattern) -and -not [string]::IsNullOrWhiteSpace($gpu.PnpDeviceID)) {
+                $pnpMatches = $gpu.PnpDeviceID -like $pnpPattern
+            }
+            if (-not [string]::IsNullOrWhiteSpace($manufacturer) -and $gpu.Manufacturer -ne 'Unknown') {
+                $mfrMatches = $gpu.Manufacturer -eq $manufacturer
+            }
+            if (($nameMatches -or $pnpMatches) -and ($mfrMatches -or [string]::IsNullOrWhiteSpace($manufacturer))) {
+                $analysis.Matches += [pscustomobject]@{
+                    Key          = [string]$ovr.Key
+                    Manufacturer = [string]$ovr.Manufacturer
+                    NamePattern  = [string]$ovr.NamePattern
+                    PnpIdPattern = [string]$ovr.PnpIdPattern
+                    DownloadUrl  = [string]$ovr.DownloadUrl
+                    FileName     = [string]$ovr.FileName
+                    DisplayName  = [string]$ovr.DisplayName
+                    MatchedGpu   = [string]$gpu.Name
+                    MatchedPnpId = [string]$gpu.PnpDeviceID
+                }
+            }
+        }
+    }
+    if ($analysis.Matches.Count -gt 0) {
+        $analysis.Matches = @($analysis.Matches | Group-Object Key | ForEach-Object { $_.Group | Select-Object -First 1 })
+        Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'uiText.detected0StableDriverMatchesFromDriveroverridesJson' -Args @($($analysis.Matches.Count)))
+    }
+    else {
+        Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'uiText.noKnownStableDriversFoundForTheDetectedGpus')
+    }
+    $Global:VcardAnalysisResult = $analysis
+    return $analysis
+}
 function Initialize-ToolkitPaths {
     foreach ($path in $AppConfig.Paths.Values) {
         if (-not (Test-Path $path -PathType Leaf) -and $path -notmatch "\.exe$|\.zip$|\.msixbundle$") {
@@ -3459,6 +3569,28 @@ function Stop-ToolkitProcesses {
         Stop-Process -Force -ErrorAction SilentlyContinue
     }
     Start-Sleep -Seconds 2
+}
+function Release-ComObject {
+    param([object]$ComObject)
+    if ($null -eq $ComObject) { return }
+    try {
+        while ([System.Runtime.InteropServices.Marshal]::ReleaseComObject($ComObject) -gt 0) { }
+    }
+    catch { }
+    try {
+        [System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($ComObject) 2>$null
+    }
+    catch { }
+}
+function Release-ComObjects {
+    param([object[]]$ComObjects, [switch]$SkipGC)
+    foreach ($comObject in $ComObjects) {
+        if ($null -ne $comObject) { Release-ComObject -ComObject $comObject }
+    }
+    if (-not $SkipGC) {
+        [System.GC]::Collect()
+        [System.GC]::WaitForPendingFinalizers()
+    }
 }
 function Invoke-ExternalCommandWithLog {
     [CmdletBinding()]
@@ -4485,6 +4617,35 @@ function Stop-OfficeProcesses {
     }
     if ($closed -gt 0) { Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'uiText.0OfficeProcessesClosed' -Args @($closed)) }
 }
+function Get-OfficeExecutablePath {
+    param(
+        [Parameter(Mandatory = $true)][string]$RelativePath
+    )
+    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+        if ([string]::IsNullOrWhiteSpace($base)) { continue }
+        $candidatePath = Join-Path $base $RelativePath
+        try {
+            if (Test-Path -LiteralPath $candidatePath -PathType Leaf -ErrorAction Stop) {
+                return $candidatePath
+            }
+        }
+        catch { }
+    }
+    return $null
+}
+function Clear-OfficeCache {
+    param(
+        [string[]]$Paths = @(
+            "$env:LOCALAPPDATA\Microsoft\Office\16.0\Lync\Lync.cache",
+            "$env:LOCALAPPDATA\Microsoft\Office\16.0\OfficeFileCache"
+        )
+    )
+    $cleanedCount = 0
+    foreach ($cachePath in $Paths) {
+        if (Remove-ItemSafely -Path $cachePath -Recurse) { $cleanedCount++ }
+    }
+    return $cleanedCount
+}
 function Invoke-OfficeDownloadFile([string]$Url, [string]$OutputPath, [string]$Description) {
     return Invoke-ToolkitDownload -Uri $Url -OutputPath $OutputPath -Description $Description
 }
@@ -4517,115 +4678,25 @@ function Set-OfficePostConfig {
     }
     Write-StyledMessage -Type 'Success' -Text ((Get-SourceTextLoc 'uiText.officeOptimizedTelemetryPrivacyAndScheduledTasksRemoved'))
 }
-function VcardAnalizer {
-    [CmdletBinding()]
-    param(
-        [string]$OverridesPath
-    )
-    $assetCacheDir = Join-Path $AppConfig.Paths.Root 'assets'
-    if (-not (Test-Path $assetCacheDir)) {
-        $null = New-Item -Path $assetCacheDir -ItemType Directory -Force
-    }
-    $defaultLocalOverrides = Join-Path $assetCacheDir 'DriverOverrides.json'
-    $resolvedOverridesPath = if ($OverridesPath) { $OverridesPath } else { $defaultLocalOverrides }
-    $analysis = [pscustomobject]@{
-        Cards               = @()
-        Matches             = @()
-        PrimaryManufacturer = 'Unknown'
-        OverridesLoaded     = $false
-        OverridesSource     = $resolvedOverridesPath
-    }
+function Connect-Outlook {
     try {
-        $cards = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue
-        foreach ($card in $cards) {
-            $name = [string]$card.Name
-            $caption = [string]$card.Caption
-            $pnpId = [string]$card.PNPDeviceID
-            $manufacturer = 'Unknown'
-            if ($name -match 'NVIDIA|GeForce|Quadro|Tesla' -or $caption -match 'NVIDIA') { $manufacturer = 'NVIDIA' }
-            elseif ($name -match 'AMD|Radeon|ATI' -or $caption -match 'AMD|ATI') { $manufacturer = 'AMD' }
-            elseif ($name -match 'Intel|Iris|UHD|HD Graphics' -or $caption -match 'Intel') { $manufacturer = 'Intel' }
-            $analysis.Cards += [pscustomobject]@{
-                Name         = $name
-                Caption      = $caption
-                PnpDeviceID  = $pnpId
-                Manufacturer = $manufacturer
-            }
-        }
+        $outlook = [Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application')
+        Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.outlookAlreadyRunningAttached')
+        return $outlook
     }
     catch {
-        Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'uiText.gpuAnalysisErrorReadingWin32Videocontroller0' -Args @($($_.Exception.Message)))
+        Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.outlookNotRunningStartingCom')
     }
-    if ($analysis.Cards.Count -gt 0) {
-        $analysis.PrimaryManufacturer = ($analysis.Cards | Select-Object -First 1).Manufacturer
-    }
-    $overrides = @()
-    $remoteUrl = $AppConfig.URLs.DriverOverridesJson
     try {
-        if (Invoke-ToolkitDownload -Uri $remoteUrl -OutputPath $defaultLocalOverrides -Description 'Driver Overrides JSON') {
-            $resolvedOverridesPath = $defaultLocalOverrides
-            $analysis.OverridesSource = $resolvedOverridesPath
-        }
+        $outlook = New-Object -ComObject Outlook.Application
+        $null = $outlook.GetNamespace('MAPI')
+        Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.outlookComInstanceCreated')
+        return $outlook
     }
     catch {
-        Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'uiText.driveroverridesJsonDownloadFailedUseLocalCacheIfAvailable')
+        Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.cannotCreateOutlookCom0' -Args @($($_.Exception.Message)))
+        return $null
     }
-    if (Test-Path $resolvedOverridesPath) {
-        try {
-            $jsonRaw = Get-Content -Path $resolvedOverridesPath -Raw -Encoding UTF8
-            $parsed = $jsonRaw | ConvertFrom-Json -ErrorAction Stop
-            if ($parsed -is [System.Array]) { $overrides = $parsed }
-            elseif ($parsed) { $overrides = @($parsed) }
-            $analysis.OverridesLoaded = $true
-        }
-        catch {
-            Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'uiText.invalidDriveroverridesJson0' -Args @($($_.Exception.Message)))
-        }
-    }
-    else {
-        Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'uiText.driveroverridesJsonNotFoundIn0' -Args @($resolvedOverridesPath))
-    }
-    foreach ($gpu in $analysis.Cards) {
-        foreach ($ovr in $overrides) {
-            $namePattern = [string]$ovr.NamePattern
-            $pnpPattern = [string]$ovr.PnpIdPattern
-            $manufacturer = [string]$ovr.Manufacturer
-            $nameMatches = $false
-            $pnpMatches = $false
-            $mfrMatches = $false
-            if (-not [string]::IsNullOrWhiteSpace($namePattern) -and -not [string]::IsNullOrWhiteSpace($gpu.Name)) {
-                $nameMatches = $gpu.Name -match $namePattern
-            }
-            if (-not [string]::IsNullOrWhiteSpace($pnpPattern) -and -not [string]::IsNullOrWhiteSpace($gpu.PnpDeviceID)) {
-                $pnpMatches = $gpu.PnpDeviceID -like $pnpPattern
-            }
-            if (-not [string]::IsNullOrWhiteSpace($manufacturer) -and $gpu.Manufacturer -ne 'Unknown') {
-                $mfrMatches = $gpu.Manufacturer -eq $manufacturer
-            }
-            if (($nameMatches -or $pnpMatches) -and ($mfrMatches -or [string]::IsNullOrWhiteSpace($manufacturer))) {
-                $analysis.Matches += [pscustomobject]@{
-                    Key          = [string]$ovr.Key
-                    Manufacturer = [string]$ovr.Manufacturer
-                    NamePattern  = [string]$ovr.NamePattern
-                    PnpIdPattern = [string]$ovr.PnpIdPattern
-                    DownloadUrl  = [string]$ovr.DownloadUrl
-                    FileName     = [string]$ovr.FileName
-                    DisplayName  = [string]$ovr.DisplayName
-                    MatchedGpu   = [string]$gpu.Name
-                    MatchedPnpId = [string]$gpu.PnpDeviceID
-                }
-            }
-        }
-    }
-    if ($analysis.Matches.Count -gt 0) {
-        $analysis.Matches = @($analysis.Matches | Group-Object Key | ForEach-Object { $_.Group | Select-Object -First 1 })
-        Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'uiText.detected0StableDriverMatchesFromDriveroverridesJson' -Args @($($analysis.Matches.Count)))
-    }
-    else {
-        Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'uiText.noKnownStableDriversFoundForTheDetectedGpus')
-    }
-    $Global:VcardAnalysisResult = $analysis
-    return $analysis
 }
 function WinRepairToolkit {
     [CmdletBinding()]
@@ -7426,18 +7497,6 @@ function Install-Office {
     )
     Start-ToolkitSession -ToolName "OfficeInstall" -SubTitle (Get-SourceTextLoc 'script.Install-Office')
     $tempDir = $AppConfig.Paths.OfficeTemp
-    function Set-OfficePostConfig {
-        Write-StyledMessage -Type 'Info' -Text ("⚙️ " + (Get-SourceTextLoc 'toolText.officePostInstallationConfiguration'))
-        foreach ($reg in @(
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common";          Name = "sendtelemetry";         Value = 0 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "disconnectedstate";     Value = 1 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "usercontentdisabled";   Value = 1 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "downloadcontentdisabled"; Value = 1 },
-            @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common";          Name = "sendtelemetry";         Value = 0 }
-        )) { Set-RegistryValue -Path $reg.Path -Name $reg.Name -Value $reg.Value }
-        Set-RegistryValue -Path "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\General" -Name "ShownOptIn" -Value 1
-        Write-StyledMessage -Type 'Success' -Text ((Get-SourceTextLoc 'toolText.telemetryAndPrivacyOfficeDisabled'))
-    }
     try {
         Write-StyledMessage -Type 'Info' -Text ("🏢 " + (Get-SourceTextLoc 'toolText.startingOfficeBasicInstallation'))
         if (-not (Test-Path $tempDir)) {
@@ -7487,35 +7546,15 @@ function Repair-Office {
         [switch]$SuppressIndividualReboot
     )
     Start-ToolkitSession -ToolName "OfficeRepair" -SubTitle (Get-SourceTextLoc 'script.Repair-Office')
-    function Set-OfficePostConfig {
-        Write-StyledMessage -Type 'Info' -Text ("⚙️ " + (Get-SourceTextLoc 'toolText.officePostRepairSetup'))
-        foreach ($reg in @(
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common";          Name = "sendtelemetry";           Value = 0 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "disconnectedstate";       Value = 1 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "usercontentdisabled";     Value = 1 },
-            @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\privacy";  Name = "downloadcontentdisabled"; Value = 1 },
-            @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common";          Name = "sendtelemetry";           Value = 0 }
-        )) { Set-RegistryValue -Path $reg.Path -Name $reg.Name -Value $reg.Value }
-        Set-RegistryValue -Path "HKCU:\SOFTWARE\Microsoft\Office\16.0\Common\General" -Name "ShownOptIn" -Value 1
-        Write-StyledMessage -Type 'Success' -Text ((Get-SourceTextLoc 'toolText.telemetryAndPrivacyOfficeDisabled'))
-    }
     $needsReboot = $false
     try {
         Write-StyledMessage -Type 'Info' -Text ("🔧 " + (Get-SourceTextLoc 'toolText.startingOfficeRepair'))
-        Stop-ToolkitProcesses -ProcessNames @('winword', 'excel', 'powerpnt', 'outlook', 'onenote', 'msaccess', 'visio', 'lync')
+        Stop-OfficeProcesses
         Write-StyledMessage -Type 'Info' -Text ("🧹 " + (Get-SourceTextLoc 'toolText.officeCacheCleaner'))
-        $cleanedCount = 0
-        foreach ($cache in @(
-            "$env:LOCALAPPDATA\Microsoft\Office\16.0\Lync\Lync.cache",
-            "$env:LOCALAPPDATA\Microsoft\Office\16.0\OfficeFileCache"
-        )) {
-            if (Remove-ItemSafely -Path $cache -Recurse) { $cleanedCount++ }
-        }
+        $cleanedCount = Clear-OfficeCache
         if ($cleanedCount -gt 0) { Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.0DeletedCaches' -Args @($cleanedCount)) }
-        $officeClient64 = "${env:ProgramFiles}\Common Files\microsoft shared\ClickToRun\OfficeClickToRun.exe"
-        $officeClient32 = "${env:ProgramFiles(x86)}\Common Files\microsoft shared\ClickToRun\OfficeClickToRun.exe"
-        $officeClient = if (Test-Path $officeClient64) { $officeClient64 } else { $officeClient32 }
-        if (-not (Test-Path $officeClient)) {
+        $officeClient = Get-OfficeExecutablePath -RelativePath 'Common Files\microsoft shared\ClickToRun\OfficeClickToRun.exe'
+        if (-not $officeClient) {
             Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.officeclicktorunExeNotFoundOfficeMayNotBeInstalled')
             return
         }
@@ -7558,6 +7597,234 @@ function Repair-Office {
     }
     if ($needsReboot) {
         Invoke-ToolkitReboot -Message (Get-SourceTextLoc 'toolText.extra.repairCompleted') -Seconds $CountdownSeconds -SuppressIndividualReboot:$SuppressIndividualReboot
+    }
+}
+function OutlookRepair {
+    [CmdletBinding()]
+    param(
+        [switch]$NoWaitForScanPst,
+        [switch]$SuppressIndividualReboot,
+        [int]$CountdownSeconds = 30
+    )
+    Start-ToolkitSession -ToolName "OutlookRepair" -SubTitle (Get-SourceTextLoc 'script.OutlookRepair')
+    $olFolderDeletedItems = 3
+    $olStoreExchange = 1
+    $olStoreImap = 2
+    $olStoreExchangeOther = 3
+    function Repair-CloudAccount {
+        param(
+            [Parameter(Mandatory = $true)][object]$Store,
+            [Parameter(Mandatory = $true)][string]$StoreName
+        )
+        $deletedFolder = $null
+        $items = $null
+        try {
+            Write-StyledMessage -Type 'Info' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.cloudAccountCleaningDeletedItems')"
+            try { $deletedFolder = $Store.GetDefaultFolder($olFolderDeletedItems) }
+            catch {
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.cannotAccessDeletedItems0' -Args @($($_.Exception.Message)))"
+                return
+            }
+            if ($null -eq $deletedFolder) {
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.deletedItemsFolderUnavailable')"
+                return
+            }
+            $items = $deletedFolder.Items
+            $itemCount = 0
+            try { $itemCount = $items.Count } catch { $itemCount = 0 }
+            if ($itemCount -eq 0) {
+                Write-StyledMessage -Type 'Success' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.deletedItemsAlreadyEmpty')"
+                return
+            }
+            Write-StyledMessage -Type 'Info' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.found0ItemsToRemove' -Args @($itemCount))"
+            for ($i = $itemCount; $i -ge 1; $i--) {
+                $item = $null
+                try {
+                    $item = $items.Item($i)
+                    $item.Delete()
+                }
+                catch {
+                    Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.cannotDeleteItem01' -Args @($i, $($_.Exception.Message)))"
+                }
+                finally {
+                    if ($null -ne $item) { Release-ComObject -ComObject $item }
+                }
+            }
+            Write-StyledMessage -Type 'Success' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.deletedItemsCleanupComplete')"
+        }
+        catch {
+            Write-StyledMessage -Type 'Error' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.criticalErrorCloudCleanup0' -Args @($($_.Exception.Message)))"
+        }
+        finally {
+            Release-ComObjects -ComObjects @($items, $deletedFolder) -SkipGC
+        }
+    }
+    function Get-LocalPstPath {
+        param(
+            [Parameter(Mandatory = $true)][object]$Store,
+            [Parameter(Mandatory = $true)][string]$StoreName
+        )
+        try {
+            Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.localArchiveConservativeApproach')"
+            $pstPath = $null
+            try { $pstPath = $Store.FilePath }
+            catch {
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.cannotGetPstPath')"
+                return $null
+            }
+            if ([string]::IsNullOrWhiteSpace($pstPath)) {
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.emptyPstPathSkipping')"
+                return $null
+            }
+            if (-not (Test-Path -LiteralPath $pstPath -PathType Leaf -ErrorAction SilentlyContinue)) {
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.pstFileNotFound0' -Args @($pstPath))"
+                return $null
+            }
+            if (-not $pstPath.EndsWith('.pst', [System.StringComparison]::OrdinalIgnoreCase)) {
+                Write-StyledMessage -Type 'Warning' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.nonPstExtensionSkipping0' -Args @($pstPath))"
+                return $null
+            }
+            Write-StyledMessage -Type 'Info' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.pstFileFound0' -Args @($pstPath))"
+            return $pstPath
+        }
+        catch {
+            Write-StyledMessage -Type 'Error' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.errorManagingPst0' -Args @($($_.Exception.Message)))"
+            return $null
+        }
+    }
+    function Invoke-ScanPstRepair {
+        param(
+            [Parameter(Mandatory = $true)][string]$StoreName,
+            [Parameter(Mandatory = $true)][string]$PstPath,
+            [Parameter(Mandatory = $true)][string]$ScanPstPath
+        )
+        Write-StyledMessage -Type 'Info' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.startingScanpstFor0' -Args @($PstPath))"
+        Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.scanpstGuiManualStartRequired')
+        try {
+            $process = Start-Process -FilePath $ScanPstPath -ArgumentList "-file `"$PstPath`"" -PassThru -ErrorAction Stop
+            Write-StyledMessage -Type 'Success' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.scanpstStarted0' -Args @($process.Id))"
+            if (-not $NoWaitForScanPst) {
+                Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.waitForRepairToFinish')
+                $process.WaitForExit()
+            }
+        }
+        catch {
+            Write-StyledMessage -Type 'Error' -Text "[$StoreName] $(Get-SourceTextLoc 'toolText.cannotStartScanpst0' -Args @($($_.Exception.Message)))"
+        }
+    }
+    function Set-ImapCachedModeWindow {
+        try {
+            foreach ($path in @(
+                "HKCU:\Software\Microsoft\Office\16.0\Outlook\Cached Mode",
+                "HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode"
+            )) {
+                Set-RegistryValue -Path $path -Name "SyncWindowSetting" -Value 6
+                Set-RegistryValue -Path $path -Name "SyncWindowSettingDays" -Value 0
+            }
+            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.imapCacheSetTo6Months')
+            Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.imapCacheRestartOutlook')
+        }
+        catch {
+            Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.imapCacheRegistryFailed0' -Args @($($_.Exception.Message)))
+        }
+    }
+    $needsReboot = $false
+    $outlook = $null
+    $namespace = $null
+    $stores = $null
+    try {
+        Write-StyledMessage -Type 'Info' -Text ("🔧 " + (Get-SourceTextLoc 'toolText.startingOutlookRepair'))
+        Stop-ToolkitProcesses -ProcessNames @('outlook')
+        Write-StyledMessage -Type 'Info' -Text ("🧹 " + (Get-SourceTextLoc 'toolText.outlookCacheCleanup'))
+        $cleanedCount = Clear-OfficeCache
+        if ($cleanedCount -gt 0) { Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.0DeletedCaches' -Args @($cleanedCount)) }
+        Write-StyledMessage -Type 'Info' -Text ("[1/5] " + (Get-SourceTextLoc 'toolText.searchingScanpst'))
+        $scanPstPath = Get-OfficeExecutablePath -RelativePath 'Microsoft Office\root\Office16\SCANPST.EXE'
+        if ($null -eq $scanPstPath) {
+            Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.scanpstNotFoundOutlookClassicMaybeNotInstalled')
+        }
+        else {
+            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.scanpstFound0' -Args @($scanPstPath))
+        }
+        Write-StyledMessage -Type 'Info' -Text ("[2/5] " + (Get-SourceTextLoc 'toolText.connectingToOutlookCom'))
+        $outlook = Connect-Outlook
+        if ($null -eq $outlook) {
+            Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.cannotProceedWithoutOutlookCom')
+            return
+        }
+        Write-StyledMessage -Type 'Info' -Text ("[3/5] " + (Get-SourceTextLoc 'toolText.retrievingMapiNamespace'))
+        try {
+            $namespace = $outlook.GetNamespace('MAPI')
+            Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.mapiNamespaceRetrieved')
+        }
+        catch {
+            Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.cannotRetrieveMapiNamespace0' -Args @($($_.Exception.Message)))
+            return
+        }
+        Write-StyledMessage -Type 'Info' -Text ("[4-5/5] " + (Get-SourceTextLoc 'toolText.scanningConfiguredStores'))
+        try { $stores = $namespace.Stores }
+        catch {
+            Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.cannotAccessStoresCollection0' -Args @($($_.Exception.Message)))
+            return
+        }
+        $storeCount = 0
+        try { $storeCount = $stores.Count } catch { $storeCount = 0 }
+        Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.configuredStoresInProfile0' -Args @($storeCount))
+        $hasImap = $false
+        $localPstArchives = @()
+        for ($i = 1; $i -le $storeCount; $i++) {
+            $store = $null
+            try { $store = $stores.Item($i) }
+            catch {
+                Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'toolText.cannotAccessStore0Skipping' -Args @($i))
+                continue
+            }
+            $storeName = 'Unknown'
+            try { $storeName = $store.DisplayName } catch { }
+            $storeType = -1
+            try { $storeType = $store.ExchangeStoreType } catch { }
+            Write-StyledMessage -Type 'Info' -Text (Get-SourceTextLoc 'toolText.store01ExchangeStoreType2' -Args @($i, $storeName, $storeType))
+            if ($storeType -eq $olStoreImap) { $hasImap = $true }
+            if ($storeType -in @($olStoreExchange, $olStoreImap, $olStoreExchangeOther)) {
+                Repair-CloudAccount -Store $store -StoreName $storeName
+            }
+            else {
+                $pstPath = Get-LocalPstPath -Store $store -StoreName $storeName
+                if ($pstPath) { $localPstArchives += [pscustomobject]@{ StoreName = $storeName; PstPath = $pstPath } }
+            }
+            Release-ComObject -ComObject $store
+        }
+        if ($hasImap) {
+            Write-StyledMessage -Type 'Info' -Text ("📦 " + (Get-SourceTextLoc 'toolText.imapCacheOptimization'))
+            Set-ImapCachedModeWindow
+        }
+        Write-StyledMessage -Type 'Info' -Text ("[5/5] " + (Get-SourceTextLoc 'toolText.releasingComObjects'))
+        try { $outlook.Quit() } catch { }
+        Release-ComObjects -ComObjects @($stores, $namespace, $outlook)
+        $stores = $null; $namespace = $null; $outlook = $null
+        if ($localPstArchives.Count -gt 0) {
+            if (-not $scanPstPath) {
+                Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'toolText.scanpstNotFoundOutlookClassicMaybeNotInstalled')
+            }
+            else {
+                foreach ($archive in $localPstArchives) {
+                    Invoke-ScanPstRepair -StoreName $archive.StoreName -PstPath $archive.PstPath -ScanPstPath $scanPstPath
+                }
+            }
+        }
+        Write-StyledMessage -Type 'Success' -Text (Get-SourceTextLoc 'toolText.outlookRepairCompleted')
+        $needsReboot = $true
+    }
+    catch {
+        Write-ToolkitError -Record $_ -ToolName 'OutlookRepair' -Message (Get-SourceTextLoc 'toolText.criticalErrorRepairingOutlook')
+    }
+    finally {
+        Release-ComObjects -ComObjects @($stores, $namespace, $outlook)
+        Write-StyledMessage -Type 'Success' -Text ("🎯 " + (Get-SourceTextLoc 'toolText.outlookRepairFinished'))
+        Write-ToolkitLog -Level INFO -Message (Get-SourceTextLoc 'toolText.outlookRepairSessionEnded')
+    }
+    if ($needsReboot) {
+        Invoke-ToolkitReboot -Message (Get-SourceTextLoc 'toolText.outlookRepairCompleted') -Seconds $CountdownSeconds -SuppressIndividualReboot:$SuppressIndividualReboot
     }
 }
 function Uninstall-Office {
@@ -7799,7 +8066,7 @@ function Uninstall-Office {
     $needsReboot = $false
     try {
         Write-StyledMessage -Type 'Warning' -Text ("🗑️ " + (Get-SourceTextLoc 'toolText.startingCompleteMicrosoftOfficeRemoval'))
-        Stop-ToolkitProcesses -ProcessNames @('winword', 'excel', 'powerpnt', 'outlook', 'onenote', 'msaccess', 'visio', 'lync')
+        Stop-OfficeProcesses
         Write-StyledMessage -Type 'Info' -Text ("🔍 " + (Get-SourceTextLoc 'toolText.windowsVersionDetection'))
         $windowsVersion = Get-WindowsVersion
         Write-StyledMessage -Type 'Info' -Text ("🎯 " + (Get-SourceTextLoc 'toolText.versionDetected0' -Args @($windowsVersion)))
@@ -8475,6 +8742,7 @@ $menuStructure = @(
     @{ 'Name' = 'Office'; 'CategoryKey' = 'category.office'; 'Icon' = '🏢'; 'Scripts' = @(
             [pscustomobject]@{Name = 'Install-Office'; Description = 'Install Office Basic'; DescriptionKey = 'script.Install-Office'; Action = 'RunFunction' },
             [pscustomobject]@{Name = 'Repair-Office'; Description = 'Repair Office'; DescriptionKey = 'script.Repair-Office'; Action = 'RunFunction' },
+            [pscustomobject]@{Name = 'OutlookRepair'; Description = 'Repair Outlook Classic'; DescriptionKey = 'script.OutlookRepair'; Action = 'RunFunction' },
             [pscustomobject]@{Name = 'Uninstall-Office'; Description = 'Remove Office'; DescriptionKey = 'script.Uninstall-Office'; Action = 'RunFunction' }
         )
     },

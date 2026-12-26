@@ -11,7 +11,7 @@ WinToolkit uses a deliberate separation between development and distribution bra
 ```
 Dev (sources)                  main (distribution)
 ├── wintoolkit-modules/        ├── WinToolkit.ps1   ← compiled from Dev
-├── tools/*.ps1  (15 modules)  ├── start.ps1
+├── tools/*.ps1  (16 modules)  ├── start.ps1
 ├── compiler.ps1               ├── assets/
 ├── .github/scripts/           ├── README.md
 ├── .github/workflows/         ├── .github/Docs/CHANGELOG.md
@@ -169,6 +169,7 @@ tools/
 ├── DisableBitlocker.ps1       → function DisableBitlocker { ... }
 ├── GamingToolkit.ps1          → function GamingToolkit { ... }
 ├── Install-Office.ps1         → function Install-Office { ... }
+├── OutlookRepair.ps1          → function OutlookRepair { ... }
 ├── Repair-Office.ps1          → function Repair-Office { ... }
 ├── Uninstall-Office.ps1       → function Uninstall-Office { ... }
 ├── VideoDriverReinstall.ps1   → function VideoDriverReinstall { ... }
@@ -185,6 +186,18 @@ tools/
 Modules may define internal helper functions (`function Get-GpuManufacturer`, etc.) that are also included in the compiled output.
 
 Framework functions (UI, logging, configuration) are defined in `wintoolkit-modules/` and are available to all modules at runtime.
+
+Shared helpers that must not be duplicated inside individual tools:
+
+- `wintoolkit-modules/60-Module.Processes.ps1` — process handling and COM release
+  (`Stop-ToolkitProcesses`, `Release-ComObject`, `Release-ComObjects`, `Remove-ItemSafely`, `Invoke-ToolkitReboot`).
+- `wintoolkit-modules/85-Module.Office.ps1` — single source of truth for the Office tools
+  (`Stop-OfficeProcesses`, `Get-OfficeExecutablePath`, `Clear-OfficeCache`,
+  `Set-OfficePostConfig [-Deep]`, `Connect-Outlook`). Tools call these helpers instead of
+  redefining local copies; `Set-OfficePostConfig` default (minimal) preserves the former
+  Install/Repair behaviour, while `-Deep` preserves the former extended module-level set.
+- `wintoolkit-modules/50-Module.Environment.ps1` — `Set-RegistryValue` for registry writes
+  (no hand-rolled `Test-Path`/`New-Item`/`Set-ItemProperty` blocks in tools).
 
 ---
 
