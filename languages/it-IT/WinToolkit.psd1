@@ -1605,6 +1605,26 @@ uiText.dosvcNotRestoredKnownLimitation = Servizio Windows Update dosvc (Ottimizz
 uiText.existingProfileSaved0 = Profilo esistente salvato in {0}.
 uiText.windowsTerminalSettingsOverwrittenBackup0 = Impostazioni Windows Terminal sovrascritte con la versione distribuita; backup: {0}.
 
+uiText.networkMeteredOptimizing0 = Ottimizzazione rete per blocco connessione a consumo...
+uiText.networkMeteredNoActiveConnection0 = Nessuna connessione attiva a Internet trovata per l'ottimizzazione.
+uiText.networkMeteredPrivate0 = Rete '{0}' impostata come PRIVATA.
+uiText.networkMeteredActivated0 = Connessione a consumo ATTIVATA per '{0}'.
+uiText.networkMeteredError0 = Errore durante l'ottimizzazione rete: {0}
+uiText.windowsUpdateSettingsConfiguring0 = Configurazione impostazioni Windows Update (Driver, Deferral, No-Reboot)...
+uiText.windowsUpdateSettingsApplied0 = Impostazioni Windows Update applicate.
+uiText.windowsUpdateSettingsError0 = Errore configurazione Windows Update: {0}
+uiText.restartWindowsUpdateService0 = Riavvio servizio Windows Update...
+uiText.restartWindowsUpdateServiceSuccess0 = Servizio Windows Update riavviato.
+uiText.restartWindowsUpdateServiceError0 = Impossibile riavviare wuauserv: {0}
+uiText.restoreNetworkConnection0 = Ripristino connessione di rete...
+uiText.restoreNetworkNoActiveConnection0 = Nessuna connessione attiva a Internet trovata per il ripristino.
+uiText.restoreNetworkPrivate0 = Rete '{0}' impostata come PRIVATA.
+uiText.restoreNetworkMeteredRemoved0 = Flag connessione a consumo RIMOSSO per '{0}'.
+uiText.restoreNetworkFileSharingEnabled0 = Condivisione file e stampanti attivata.
+uiText.restoreNetworkFileSharingError0 = Impossibile attivare la condivisione file e stampanti: {0}
+uiText.restoreNetworkRestored0 = Connessione ripristinata su '{0}'.
+uiText.restoreNetworkError0 = Errore durante il ripristino rete: {0}
+
 # END uiText translations
 
 '@
