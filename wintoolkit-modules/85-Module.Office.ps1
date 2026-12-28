@@ -29,7 +29,7 @@ function Stop-OfficeProcesses {
 function Get-OfficeExecutablePath {
     <#
     .SYNOPSIS
-        Cerca un eseguibile Office/Click-to-Run nei percorsi standard (64-bit, poi 32-bit).
+        Searches for an Office/Click-to-Run executable in standard paths (64-bit, then 32-bit).
     .DESCRIPTION
         Risolve Join-Path $env:ProgramFiles '<RelativePath>' e il corrispettivo in
         ${env:ProgramFiles(x86)}, restituendo il primo path esistente (file) o $null.
@@ -56,7 +56,7 @@ function Get-OfficeExecutablePath {
 function Clear-OfficeCache {
     <#
     .SYNOPSIS
-        Pulisce in sicurezza le cache Office rigenerabili (mai i dati utente/.ost/.pst).
+        Safely clears regenerable Office caches (never user data/.ost/.pst).
     .DESCRIPTION
         Rimuove i path in -Paths (o il set condiviso di default) tramite
         Remove-ItemSafely e restituisce il conteggio delle voci effettivamente
@@ -123,7 +123,7 @@ function Set-OfficePostConfig {
 function Connect-Outlook {
     <#
     .SYNOPSIS
-        Si collega a Outlook Classic via COM: istanza gia attiva, altrimenti ne crea una.
+        Connects to Outlook Classic via COM: reuses an existing instance, otherwise creates one.
     .DESCRIPTION
         Restituisce l'oggetto Outlook.Application (con namespace MAPI inizializzato)
         oppure $null in caso di fallimento. Il chiamante e responsabile del rilascio
