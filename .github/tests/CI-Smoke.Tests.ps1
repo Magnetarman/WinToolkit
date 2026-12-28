@@ -20,6 +20,9 @@ BeforeAll {
             Question = @{ Icon = '[?]';    Color = 'Magenta' }
         }
     }
+    if ($Global:WinToolkitState -and $Global:WinToolkitState.Contains('MsgStyles')) {
+        $Global:WinToolkitState['MsgStyles'] = $Global:MsgStyles
+    }
 
     $Global:CurrentLogFile = $null
     $Global:GuiSessionActive = $false
