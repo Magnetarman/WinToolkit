@@ -48,7 +48,7 @@ if (-not $ImportOnly -and -not $Global:GuiSessionActive) {
             }
 
             for ($i = 0; $i -lt $languages.Count; $i++) {
-                $marker = if ($languages[$i].Code -eq $Global:SourceTextLanguage) { '*' } else { ' ' }
+                $marker = if ($languages[$i].Code -eq (Get-SourceTextLanguage)) { '*' } else { ' ' }
                 $aiTag = if ($languages[$i].AiTranslated) { ' [AI Trad.]' } else { '' }
                 Write-Host "💎 [$($i + 1)] $marker $($languages[$i].NativeName) ($($languages[$i].Code))$aiTag" -ForegroundColor White
             }
@@ -169,8 +169,8 @@ if (-not $ImportOnly -and -not $Global:GuiSessionActive) {
         }
 
         # ── Execution ────────────────────────────────────────────────
-        $Global:ExecutionLog = @()
-        $Global:NeedsFinalReboot = $false
+        Reset-ExecutionLog
+        Set-NeedsFinalReboot -Value:$false
         $isMultiScript = ($selections.Count -gt 1)
 
         Write-Host ''
@@ -193,11 +193,11 @@ if (-not $ImportOnly -and -not $Global:GuiSessionActive) {
             try {
                 if ($isMultiScript) { & ([scriptblock]::Create("$($scriptToRun.Name) -SuppressIndividualReboot")) }
                 else { & $ExecutionContext.InvokeCommand.GetCommand($scriptToRun.Name, 'Function') }
-                $Global:ExecutionLog += @{ Name = $scriptDescription; Success = $true }
+                Add-ExecutionLogEntry -Name $scriptDescription -Success $true
             }
             catch {
                 Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'run.error' -Args @($scriptDescription, $_.Exception.Message))
-                $Global:ExecutionLog += @{ Name = $scriptDescription; Success = $false; Error = $_.Exception.Message }
+                Add-ExecutionLogEntry -Name $scriptDescription -Success $false -Error $_.Exception.Message
             }
             Write-Host ''
         }
@@ -205,7 +205,7 @@ if (-not $ImportOnly -and -not $Global:GuiSessionActive) {
         # ── Multi-script summary ────────────────────────────────────────────
         if ($isMultiScript) {
             Write-Host ''
-            $tableRows = $Global:ExecutionLog | ForEach-Object {
+            $tableRows = Get-ExecutionLog | ForEach-Object {
                 @{ Operation = $_.Name; Status = if ($_.Success) { "✅ $(Get-SourceTextLoc 'summary.completed')" } else { "❌ $(Get-SourceTextLoc 'summary.error')" }; Detail = if ($_.Error) { $_.Error } else { '' } }
             }
             Show-ConsoleTable -Rows $tableRows -Columns @(
@@ -217,7 +217,7 @@ if (-not $ImportOnly -and -not $Global:GuiSessionActive) {
         }
 
         # ── Final reboot ────────────────────────────────────────────────────
-        if ($Global:NeedsFinalReboot) {
+        if (Get-NeedsFinalReboot) {
             Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'reboot.required')
             if (Start-InterruptibleCountdown -Seconds $CountdownSeconds -Message (Get-SourceTextLoc 'reboot.countdown')) {
                 Restart-Computer -Force

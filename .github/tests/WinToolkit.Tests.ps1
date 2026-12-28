@@ -28,6 +28,9 @@ BeforeAll {
             Question = @{ Icon = '[?]';    Color = 'Magenta' }
         }
     }
+    if ($Global:WinToolkitState -and $Global:WinToolkitState.Contains('MsgStyles')) {
+        $Global:WinToolkitState['MsgStyles'] = $Global:MsgStyles
+    }
     if (-not $Global:Spinners) {
         $Global:Spinners = '/-\|'.ToCharArray()
     }

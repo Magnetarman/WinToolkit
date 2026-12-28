@@ -68,7 +68,7 @@ function Write-StyledMessage {
         [string]$Text,
         [switch]$NoNewline
     )
-    $style = $Global:MsgStyles[$Type]
+    $style = (Get-MsgStyles)[$Type]
     $timestamp = Get-Date -Format "HH:mm:ss"
     $displayText = $Text
     Write-Host "[$timestamp] $($style.Icon) $displayText" -ForegroundColor $style.Color -NoNewline:$NoNewline
@@ -155,11 +155,12 @@ function Get-SpinnerChar {
     #>
     param([ref]$Index)
 
-    if (-not $Global:Spinners -or $Global:Spinners.Length -eq 0) { return '' }
+    $spinners = Get-Spinners
+    if (-not $spinners -or $spinners.Length -eq 0) { return '' }
 
-    $position = $Index.Value % $Global:Spinners.Length
+    $position = $Index.Value % $spinners.Length
     $Index.Value++
-    return $Global:Spinners[$position]
+    return $spinners[$position]
 }
 
 

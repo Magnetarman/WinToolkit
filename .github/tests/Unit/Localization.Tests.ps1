@@ -8,6 +8,13 @@ Build checks write only to TestDrive and never rebuild repository artifacts.
 Describe 'Version-matched toolkit translations' {
     BeforeAll {
         $script:RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+        # The state accessors are dependencies of the localization functions. Load the
+        # state module first so the localization definitions below take precedence,
+        # matching build order (both modules define Set-SourceTextLanguage).
+        $script:SavedState = $Global:WinToolkitState
+        $global:ToolkitVersion = '4.2.0'
+        . (Join-Path $script:RepoRoot 'wintoolkit-modules\05-Module.State.ps1')
+
         $script:LocalizationPath = Join-Path $script:RepoRoot 'wintoolkit-modules\10-Module.Localization.ps1'
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:LocalizationPath, [ref]$null, [ref]$null)
         foreach ($name in @('Get-SourceTextLanguageDirectory', 'Import-SourceTextLanguageFile', 'Set-SourceTextLanguage', 'Get-SourceTextLoc')) {
@@ -17,7 +24,16 @@ Describe 'Version-matched toolkit translations' {
             }, $true)
             . ([scriptblock]::Create($definition.Extent.Text))
         }
+
         $script:Catalogues = @{}
+
+        function Set-TestEmbeddedLanguageData {
+            param($Value)
+            $Global:SourceTextEmbeddedLanguageData = $Value
+            if ($Global:WinToolkitState -and $Global:WinToolkitState.Contains('SourceTextEmbeddedLanguageData')) {
+                $Global:WinToolkitState['SourceTextEmbeddedLanguageData'] = $Value
+            }
+        }
         foreach ($culture in @('en-US', 'it-IT')) {
             $data = $null
             Import-LocalizedData -BindingVariable data -BaseDirectory (Join-Path $script:RepoRoot 'languages') -FileName 'WinToolkit.psd1' -UICulture $culture
@@ -50,6 +66,18 @@ Describe 'Version-matched toolkit translations' {
         $Global:SourceTextLanguageData = $null
         $Global:SourceTextDefaultLanguageData = $null
         $Global:SourceTextKeyAliases = @{}
+        # Keep the state module in sync with the globals the suite sets.
+        foreach ($stateKey in @(
+            'SourceTextPreparedLanguagesDir',
+            'SourceTextEmbeddedLanguageData',
+            'SourceTextLanguageData',
+            'SourceTextDefaultLanguageData',
+            'SourceTextKeyAliases'
+        )) {
+            if ($Global:WinToolkitState -and $Global:WinToolkitState.Contains($stateKey)) {
+                $Global:WinToolkitState[$stateKey] = (Get-Variable -Name $stateKey -Scope Global -ValueOnly)
+            }
+        }
         Mock Get-Location { [pscustomobject]@{ Path = $script:SourceRoot } }
     }
 
@@ -59,6 +87,7 @@ Describe 'Version-matched toolkit translations' {
             if ($saved.Exists) { Set-Variable -Name $name -Scope Global -Value $saved.Value }
             else { Remove-Variable -Name $name -Scope Global -ErrorAction SilentlyContinue }
         }
+        $Global:WinToolkitState = $script:SavedState
     }
 
     It 'uses bundled <Culture> messages when the prepared cache predates account cleanup' -ForEach @(
@@ -78,7 +107,7 @@ Describe 'Version-matched toolkit translations' {
     It 'uses embedded <Culture> messages for standalone scripts despite stale cached files' -ForEach @(
         @{ Culture = 'en-US' }, @{ Culture = 'it-IT' }
     ) {
-        $Global:SourceTextEmbeddedLanguageData = $script:Catalogues
+        Set-TestEmbeddedLanguageData -Value $script:Catalogues
         Mock Get-Location { [pscustomobject]@{ Path = (Join-Path $script:FixtureRoot 'standalone') } }
 
         Set-SourceTextLanguage -LanguageCode $Culture
@@ -106,14 +135,15 @@ toolText.computer0 = Ordinateur : {0}
     }
 
     It 'does not mutate the embedded catalogue when a loaded language table changes' {
-        $Global:SourceTextEmbeddedLanguageData = $script:Catalogues
+        Set-TestEmbeddedLanguageData -Value $script:Catalogues
 
         Set-SourceTextLanguage -LanguageCode 'it-IT'
-        $Global:SourceTextLanguageData['toolText.localAccountsRemoved0'] = 'Changed'
+        $languageData = Get-SourceTextLanguageData
+        $languageData['toolText.localAccountsRemoved0'] = 'Changed'
 
-        $Global:SourceTextEmbeddedLanguageData['it-IT']['toolText.localAccountsRemoved0'] |
+        (Get-SourceTextEmbeddedLanguageData)['it-IT']['toolText.localAccountsRemoved0'] |
             Should -Be $script:Catalogues['it-IT']['toolText.localAccountsRemoved0']
-        $Global:SourceTextDefaultLanguageData['toolText.localAccountsRemoved0'] |
+        (Get-SourceTextDefaultLanguageData)['toolText.localAccountsRemoved0'] |
             Should -Be $script:Catalogues['en-US']['toolText.localAccountsRemoved0']
     }
 
@@ -127,6 +157,7 @@ toolText.computer0 = Ordinateur : {0}
         $fixtureCompiler = Join-Path $script:SourceRoot 'compiler.ps1'
         Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'compiler.ps1') -Destination $fixtureCompiler
         Copy-Item -LiteralPath $script:LocalizationPath -Destination (Join-Path $fixtureModules '10-Module.Localization.ps1')
+        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'wintoolkit-modules\05-Module.State.ps1') -Destination (Join-Path $fixtureModules '05-Module.State.ps1')
         Copy-Item -LiteralPath (Join-Path $script:RepoRoot '.github\scripts\Minify-Source.ps1') -Destination $fixtureScripts
         Set-Content -LiteralPath (Join-Path $fixtureModules '00-Fixture.ps1') -Value 'param([switch]$ImportOnly)'
         Set-Content -LiteralPath (Join-Path $fixtureModules '87-Fixture.ps1') -Value 'function Probe {}'

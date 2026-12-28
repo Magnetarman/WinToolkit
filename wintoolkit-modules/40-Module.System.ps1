@@ -27,7 +27,8 @@ function Get-WindowsCompatibility {
 
 
 function Get-SystemInfo {
-    if ($Global:SystemInfoCache) { return $Global:SystemInfoCache }
+    $cached = Get-SystemInfoCache
+    if ($cached) { return $cached }
     try {
         $osInfo = Get-CimInstance Win32_OperatingSystem
         $computerInfo = Get-CimInstance Win32_ComputerSystem
@@ -35,7 +36,7 @@ function Get-SystemInfo {
         $build = [int]$osInfo.BuildNumber
         $ver = Get-WindowsDisplayVersion -Build $build
 
-        $Global:SystemInfoCache = @{
+        Set-SystemInfoCache -Value @{
             ProductName    = $osInfo.Caption -replace 'Microsoft ', ''
             BuildNumber    = $build
             DisplayVersion = $ver
@@ -47,7 +48,7 @@ function Get-SystemInfo {
             FreeDisk       = [Math]::Round($diskInfo.FreeSpace / 1GB, 0)
             FreePercentage = [Math]::Round(($diskInfo.FreeSpace / $diskInfo.Size) * 100, 0)
         }
-        return $Global:SystemInfoCache
+        return Get-SystemInfoCache
     }
     catch { return $null }
 }
@@ -230,6 +231,6 @@ function VcardAnalizer {
         Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'uiText.noKnownStableDriversFoundForTheDetectedGpus')
     }
 
-    $Global:VcardAnalysisResult = $analysis
+    Set-VcardAnalysisResult -Value $analysis
     return $analysis
 }
