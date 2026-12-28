@@ -48,8 +48,11 @@ function Get-WtState {
         [object]$Default = $null
     )
     if ($Global:WinToolkitState -and $Global:WinToolkitState.Contains($Key)) {
-        return $Global:WinToolkitState[$Key]
+        $val = $Global:WinToolkitState[$Key]
+        if ($null -ne $val) { return $val }
     }
+    $gvar = Get-Variable -Name $Key -ValueOnly -ErrorAction SilentlyContinue
+    if ($null -ne $gvar) { return $gvar }
     return $Default
 }
 
@@ -94,8 +97,14 @@ function Set-SourceTextPreparedLanguagesDir { param($Value) Set-WtState -Key 'So
 function Get-SourceTextKeyAliases { return Get-WtState -Key 'SourceTextKeyAliases' -Default @{} }
 function Set-SourceTextKeyAliases { param($Value) Set-WtState -Key 'SourceTextKeyAliases' -Value $Value }
 
-function Get-MsgStyles { return Get-WtState -Key 'MsgStyles' -Default @{} }
-function Get-Spinners { return Get-WtState -Key 'Spinners' -Default @() }
+function Get-MsgStyles {
+    if ($Global:MsgStyles -is [hashtable]) { return $Global:MsgStyles }
+    return Get-WtState -Key 'MsgStyles' -Default @{}
+}
+function Get-Spinners {
+    if ($Global:Spinners) { return $Global:Spinners }
+    return Get-WtState -Key 'Spinners' -Default @()
+}
 
 function Get-CurrentToolName { return [string](Get-WtState -Key 'CurrentToolName' -Default '') }
 function Set-CurrentToolName { param([string]$Value) Set-WtState -Key 'CurrentToolName' -Value $Value }
