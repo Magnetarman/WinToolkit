@@ -5,7 +5,7 @@
 function Get-WindowsDisplayVersion {
     <#
     .SYNOPSIS
-        Restituisce l'etichetta della release di Windows (es. 24H2, 25H2, 26H1, 26H2).
+        Returns the Windows release label (e.g. 24H2, 25H2, 26H1, 26H2).
     #>
     param([int]$Build = 0)
 

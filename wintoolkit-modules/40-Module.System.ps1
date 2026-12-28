@@ -10,7 +10,7 @@
 function Get-WindowsCompatibility {
     <#
     .SYNOPSIS
-        Classifica la compatibilità del sistema operativo a partire dal build number.
+        Classifies the operating system compatibility based on the build number.
     .DESCRIPTION
         Mappa il build number in una categoria logica usata da GUI, banner e messaggi
         di verifica: Windows 11 (build >= 22000), Windows 10 (17763-21999),
