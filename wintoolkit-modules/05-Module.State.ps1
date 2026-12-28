@@ -6,6 +6,9 @@ function Get-DefaultCulture {
     return 'en-US'
 }
 
+# The compiler replaces this placeholder with the language catalogues embedded at build time.
+$Global:SourceTextEmbeddedLanguageData = @{}
+
 if (-not $Global:WinToolkitState) {
     $Global:WinToolkitState = @{
         Culture                      = (Get-DefaultCulture)
@@ -23,7 +26,7 @@ if (-not $Global:WinToolkitState) {
         SourceTextLanguage           = (Get-DefaultCulture)
         SourceTextLanguageData       = $null
         SourceTextDefaultLanguageData= $null
-        SourceTextEmbeddedLanguageData = @{}
+SourceTextEmbeddedLanguageData = $Global:SourceTextEmbeddedLanguageData
         SourceTextPreparedLanguagesDir = $null
         SourceTextKeyAliases         = @{}
         CurrentToolName              = $null
