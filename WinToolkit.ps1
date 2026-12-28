@@ -3871,9 +3871,14 @@ function Invoke-ExternalCommandWithLog {
     catch {
         $exitCode = if ($null -ne $exitCode) { $exitCode } else { -1 }
         if ($_.Exception.Message -match 'Timeout') { $timedOut = $true }
-        if ($proc -and -not $proc.HasExited) {
-            try { $proc.Kill() } catch {
-                Write-Warning "wintoolkit-modules\60-Module.Processes.ps1, Invoke-ExternalCommandWithLog 4: $($_.Exception.Message)"
+        if ($proc) {
+            try {
+                if (-not $proc.HasExited) { $proc.Kill() }
+            }
+            catch {
+                if ($_.Exception.Message -notmatch 'No process is associated|already exited') {
+                    Write-Warning "wintoolkit-modules\60-Module.Processes.ps1, Invoke-ExternalCommandWithLog 4: $($_.Exception.Message)"
+                }
             }
         }
         Write-ToolkitLog -Level 'ERROR' -Message (Get-SourceTextLoc 'uiText.exceptionWhileRunningExternalCommand') -Context @{
