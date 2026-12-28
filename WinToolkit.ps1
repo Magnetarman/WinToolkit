@@ -136,50 +136,9 @@ $AppConfig.URLs.DriverOverridesJson   = "$RepoRawBase/assets/DriverOverrides.jso
 $AppConfig.URLs.DirectXWebSetup       = "$RepoRawBase/assets/dxwebsetup.exe"
 $AppConfig.URLs.LanguagesRawUrl = "$RepoBase/languages"
 $AppConfig.URLs.LanguagesApiUrl = "https://api.github.com/repos/Magnetarman/WinToolkit/contents/languages?ref=$Branch"
-function Get-WindowsDisplayVersion {
-    param([int]$Build = 0)
-    if ($Build -le 0) {
-        try { $Build = [int](Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).BuildNumber } catch { $Build = 0 }
-    }
-    $ntKey = $null
-    try { $ntKey = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue } catch { $ntKey = $null }
-    if ($ntKey) {
-        if ($ntKey.DisplayVersion) {
-            $displayVersion = ([string]$ntKey.DisplayVersion).Trim()
-            if ($displayVersion) { return $displayVersion }
-        }
-        if ($ntKey.ReleaseId -and $Build -lt 22000) {
-            $releaseId = ([string]$ntKey.ReleaseId).Trim()
-            if ($releaseId) { return $releaseId }
-        }
-    }
-    $versionMap = @{
-        28000 = "26H1"; 26300 = "26H2"; 26200 = "25H2"; 26100 = "24H2"
-        22631 = "23H2"; 22621 = "22H2"; 22000 = "21H2"
-        19045 = "22H2"; 19044 = "21H2"; 19043 = "21H1"; 19042 = "20H2"
-        19041 = "2004"; 18363 = "1909"; 18362 = "1903"; 17763 = "1809"
-        17134 = "1803"; 16299 = "1709"; 15063 = "1703"; 14393 = "1607"
-        10586 = "1511"; 10240 = "1507"
-    }
-    foreach ($key in ($versionMap.Keys | Sort-Object -Descending)) {
-        if ($Build -ge $key) { return $versionMap[$key] }
-    }
-    return "N/A"
+function Get-DefaultCulture {
+    return 'en-US'
 }
-$Global:Spinners = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'.ToCharArray()
-$Global:MsgStyles = @{
-    Success  = @{ Icon = '✅'; Color = 'Green' }
-    Warning  = @{ Icon = '⚠️'; Color = 'Yellow' }
-    Error    = @{ Icon = '❌'; Color = 'Red' }
-    Info     = @{ Icon = '💎'; Color = 'Cyan' }
-    Progress = @{ Icon = '🔄'; Color = 'Magenta' }
-    Question = @{ Icon = '❓'; Color = 'Cyan' }
-}
-$Global:ExecutionLog = @()
-$Global:NeedsFinalReboot = $false
-$Global:SourceTextLanguage = 'en-US'
-$Global:SourceTextLanguageData = $null
-$Global:SourceTextDefaultLanguageData = $null
 $Global:SourceTextEmbeddedLanguageData = @{
     'en-US' = @{
         'bitlocker.status.decrypting' = 'Decryption in progress'
@@ -2992,11 +2951,133 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'verb.warning' = 'Warning'
     }
 }
-$Global:SourceTextPreparedLanguagesDir = $null
-$Global:SourceTextKeyAliases = @{}
+if (-not $Global:WinToolkitState) {
+    $Global:WinToolkitState = @{
+        Culture                      = (Get-DefaultCulture)
+        Spinners                     = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'.ToCharArray()
+        MsgStyles                    = @{
+            Success  = @{ Icon = '✅'; Color = 'Green' }
+            Warning  = @{ Icon = '⚠️'; Color = 'Yellow' }
+            Error    = @{ Icon = '❌'; Color = 'Red' }
+            Info     = @{ Icon = '💎'; Color = 'Cyan' }
+            Progress = @{ Icon = '🔄'; Color = 'Magenta' }
+            Question = @{ Icon = '❓'; Color = 'Cyan' }
+        }
+        ExecutionLog                 = @()
+        NeedsFinalReboot             = $false
+        SourceTextLanguage           = (Get-DefaultCulture)
+        SourceTextLanguageData       = $null
+        SourceTextDefaultLanguageData= $null
+        SourceTextEmbeddedLanguageData = $Global:SourceTextEmbeddedLanguageData
+        SourceTextPreparedLanguagesDir = $null
+        SourceTextKeyAliases         = @{}
+        CurrentToolName              = $null
+        CurrentLogFile               = $null
+        CurrentCorrelationId         = $null
+        ProgressLineStart            = $null
+        ProgressLineRows             = 0
+        SystemInfoCache              = $null
+        VcardAnalysisResult          = $null
+        GuiSessionActive             = $false
+        ToolkitVersion               = $ToolkitVersion
+    }
+}
+function Get-WtState {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$Key,
+        [object]$Default = $null
+    )
+    if ($Global:WinToolkitState -and $Global:WinToolkitState.Contains($Key)) {
+        return $Global:WinToolkitState[$Key]
+    }
+    return $Default
+}
+function Set-WtState {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$Key,
+        [Parameter(Mandatory = $true)]$Value
+    )
+    if (-not $Global:WinToolkitState) { $Global:WinToolkitState = @{} }
+    $Global:WinToolkitState[$Key] = $Value
+}
+function Get-ExecutionLog { return @(Get-WtState -Key 'ExecutionLog' -Default @()) }
+function Add-ExecutionLogEntry {
+    param([string]$Name, [bool]$Success = $true, [string]$Error = '')
+    $entry = @{ Name = $Name; Success = $Success; Error = $Error }
+    $log = @(Get-WtState -Key 'ExecutionLog' -Default @())
+    $log += $entry
+    Set-WtState -Key 'ExecutionLog' -Value $log
+}
+function Reset-ExecutionLog { Set-WtState -Key 'ExecutionLog' -Value @() }
+function Get-NeedsFinalReboot { return [bool](Get-WtState -Key 'NeedsFinalReboot' -Default $false) }
+function Set-NeedsFinalReboot { param([bool]$Value = $true) Set-WtState -Key 'NeedsFinalReboot' -Value $Value }
+function Get-SourceTextLanguage { return [string](Get-WtState -Key 'SourceTextLanguage' -Default (Get-DefaultCulture)) }
+function Set-SourceTextLanguage { param([string]$Value) Set-WtState -Key 'SourceTextLanguage' -Value $Value }
+function Get-SourceTextLanguageData { return Get-WtState -Key 'SourceTextLanguageData' -Default $null }
+function Set-SourceTextLanguageData { param($Value) Set-WtState -Key 'SourceTextLanguageData' -Value $Value }
+function Get-SourceTextDefaultLanguageData { return Get-WtState -Key 'SourceTextDefaultLanguageData' -Default $null }
+function Set-SourceTextDefaultLanguageData { param($Value) Set-WtState -Key 'SourceTextDefaultLanguageData' -Value $Value }
+function Get-SourceTextEmbeddedLanguageData { return Get-WtState -Key 'SourceTextEmbeddedLanguageData' -Default @{} }
+function Set-SourceTextEmbeddedLanguageData { param($Value) Set-WtState -Key 'SourceTextEmbeddedLanguageData' -Value $Value }
+function Get-SourceTextPreparedLanguagesDir { return Get-WtState -Key 'SourceTextPreparedLanguagesDir' -Default $null }
+function Set-SourceTextPreparedLanguagesDir { param($Value) Set-WtState -Key 'SourceTextPreparedLanguagesDir' -Value $Value }
+function Get-SourceTextKeyAliases { return Get-WtState -Key 'SourceTextKeyAliases' -Default @{} }
+function Set-SourceTextKeyAliases { param($Value) Set-WtState -Key 'SourceTextKeyAliases' -Value $Value }
+function Get-MsgStyles { return Get-WtState -Key 'MsgStyles' -Default @{} }
+function Get-Spinners { return Get-WtState -Key 'Spinners' -Default @() }
+function Get-CurrentToolName { return [string](Get-WtState -Key 'CurrentToolName' -Default '') }
+function Set-CurrentToolName { param([string]$Value) Set-WtState -Key 'CurrentToolName' -Value $Value }
+function Get-CurrentLogFile { return Get-WtState -Key 'CurrentLogFile' -Default $null }
+function Set-CurrentLogFile { param($Value) Set-WtState -Key 'CurrentLogFile' -Value $Value }
+function Get-CurrentCorrelationId { return [string](Get-WtState -Key 'CurrentCorrelationId' -Default '') }
+function Set-CurrentCorrelationId { param([string]$Value) Set-WtState -Key 'CurrentCorrelationId' -Value $Value }
+function Get-ProgressLineStart { return Get-WtState -Key 'ProgressLineStart' -Default $null }
+function Set-ProgressLineStart { param($Value) Set-WtState -Key 'ProgressLineStart' -Value $Value }
+function Get-ProgressLineRows { return [int](Get-WtState -Key 'ProgressLineRows' -Default 0) }
+function Set-ProgressLineRows { param([int]$Value) Set-WtState -Key 'ProgressLineRows' -Value $Value }
+function Get-SystemInfoCache { return Get-WtState -Key 'SystemInfoCache' -Default $null }
+function Set-SystemInfoCache { param($Value) Set-WtState -Key 'SystemInfoCache' -Value $Value }
+function Get-VcardAnalysisResult { return Get-WtState -Key 'VcardAnalysisResult' -Default $null }
+function Set-VcardAnalysisResult { param($Value) Set-WtState -Key 'VcardAnalysisResult' -Value $Value }
+function Get-GuiSessionActive { return [bool](Get-WtState -Key 'GuiSessionActive' -Default $false) }
+function Set-GuiSessionActive { param([bool]$Value) Set-WtState -Key 'GuiSessionActive' -Value $Value }
+function Get-ToolkitVersion { return [string](Get-WtState -Key 'ToolkitVersion' -Default $ToolkitVersion) }
+function Get-WindowsDisplayVersion {
+    param([int]$Build = 0)
+    if ($Build -le 0) {
+        try { $Build = [int](Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).BuildNumber } catch { $Build = 0 }
+    }
+    $ntKey = $null
+    try { $ntKey = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue } catch { $ntKey = $null }
+    if ($ntKey) {
+        if ($ntKey.DisplayVersion) {
+            $displayVersion = ([string]$ntKey.DisplayVersion).Trim()
+            if ($displayVersion) { return $displayVersion }
+        }
+        if ($ntKey.ReleaseId -and $Build -lt 22000) {
+            $releaseId = ([string]$ntKey.ReleaseId).Trim()
+            if ($releaseId) { return $releaseId }
+        }
+    }
+    $versionMap = @{
+        28000 = "26H1"; 26300 = "26H2"; 26200 = "25H2"; 26100 = "24H2"
+        22631 = "23H2"; 22621 = "22H2"; 22000 = "21H2"
+        19045 = "22H2"; 19044 = "21H2"; 19043 = "21H1"; 19042 = "20H2"
+        19041 = "2004"; 18363 = "1909"; 18362 = "1903"; 17763 = "1809"
+        17134 = "1803"; 16299 = "1709"; 15063 = "1703"; 14393 = "1607"
+        10586 = "1511"; 10240 = "1507"
+    }
+    foreach ($key in ($versionMap.Keys | Sort-Object -Descending)) {
+        if ($Build -ge $key) { return $versionMap[$key] }
+    }
+    return "N/A"
+}
 function Get-SourceTextLanguageDirectory {
-    if ($Global:SourceTextPreparedLanguagesDir -and (Test-Path $Global:SourceTextPreparedLanguagesDir)) {
-        return $Global:SourceTextPreparedLanguagesDir
+    $prepared = Get-SourceTextPreparedLanguagesDir
+    if ($prepared -and (Test-Path $prepared)) {
+        return $prepared
     }
     $root = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
     $candidate = Join-Path $root 'languages'
@@ -3028,8 +3109,9 @@ function Get-AvailableSourceTextLanguages {
 }
 function Import-SourceTextLanguageFile {
     param([string]$LanguageCode)
-    if ($Global:SourceTextEmbeddedLanguageData -and $Global:SourceTextEmbeddedLanguageData.ContainsKey($LanguageCode)) {
-        return $Global:SourceTextEmbeddedLanguageData[$LanguageCode].Clone()
+    $embedded = Get-SourceTextEmbeddedLanguageData
+    if ($embedded -and $embedded.ContainsKey($LanguageCode)) {
+        return $embedded[$LanguageCode].Clone()
     }
     $directories = @()
     if ($PSScriptRoot) {
@@ -3053,17 +3135,17 @@ function Import-SourceTextLanguageFile {
     return $null
 }
 function Set-SourceTextLanguage {
-    param([string]$LanguageCode = 'en-US')
-    $defaultData = Import-SourceTextLanguageFile -LanguageCode 'en-US'
-    if ($defaultData) { $Global:SourceTextDefaultLanguageData = $defaultData }
+    param([string]$LanguageCode = (Get-DefaultCulture))
+    $defaultData = Import-SourceTextLanguageFile -LanguageCode (Get-DefaultCulture)
+    if ($defaultData) { Set-SourceTextDefaultLanguageData -Value $defaultData }
     $languageData = Import-SourceTextLanguageFile -LanguageCode $LanguageCode
     if (-not $languageData) {
-        $LanguageCode = 'en-US'
+        $LanguageCode = (Get-DefaultCulture)
         $languageData = $defaultData
     }
     if ($languageData) {
-        $Global:SourceTextLanguage = $LanguageCode
-        $Global:SourceTextLanguageData = $languageData
+        Set-WtState -Key 'SourceTextLanguage' -Value $LanguageCode
+        Set-SourceTextLanguageData -Value $languageData
     }
 }
 function Get-SourceTextLoc {
@@ -3072,24 +3154,32 @@ function Get-SourceTextLoc {
         [Alias('Args')][object[]]$Arguments = @()
     )
     $k = $Key
-    if ($Global:SourceTextKeyAliases -and $Global:SourceTextKeyAliases.ContainsKey($k)) {
-        $k = $Global:SourceTextKeyAliases[$k]
+    $aliases = Get-SourceTextKeyAliases
+    if ($aliases -and $aliases.ContainsKey($k)) {
+        $k = $aliases[$k]
     }
     $value = $null
-    if ($Global:SourceTextLanguageData -and $Global:SourceTextLanguageData.ContainsKey($k)) {
-        $value = [string]$Global:SourceTextLanguageData[$k]
-    }
-    elseif ($Global:SourceTextDefaultLanguageData -and $Global:SourceTextDefaultLanguageData.ContainsKey($k)) {
-        $value = [string]$Global:SourceTextDefaultLanguageData[$k]
+    $langData = Get-SourceTextLanguageData
+    if ($langData -and $langData.ContainsKey($k)) {
+        $value = [string]$langData[$k]
     }
     else {
-        if ($k -match '^(.*?)(\d+)$') {
-            $stem = $Matches[1]
-            if ($Global:SourceTextLanguageData -and $Global:SourceTextLanguageData.ContainsKey($stem)) {
-                $value = [string]$Global:SourceTextLanguageData[$stem]
-            }
-            elseif ($Global:SourceTextDefaultLanguageData -and $Global:SourceTextDefaultLanguageData.ContainsKey($stem)) {
-                $value = [string]$Global:SourceTextDefaultLanguageData[$stem]
+        $defaultData = Get-SourceTextDefaultLanguageData
+        if ($defaultData -and $defaultData.ContainsKey($k)) {
+            $value = [string]$defaultData[$k]
+        }
+        else {
+            if ($k -match '^(.*?)(\d+)$') {
+                $stem = $Matches[1]
+                if ($langData -and $langData.ContainsKey($stem)) {
+                    $value = [string]$langData[$stem]
+                }
+                else {
+                    $defaultData = Get-SourceTextDefaultLanguageData
+                    if ($defaultData -and $defaultData.ContainsKey($stem)) {
+                        $value = [string]$defaultData[$stem]
+                    }
+                }
             }
         }
     }
@@ -3215,13 +3305,14 @@ function Get-SourceTextAutoDetectedLanguage {
     foreach ($culture in $availableList) {
         if ($culture.Split('-')[0] -eq $neutralSystem) { return $culture }
     }
-    return 'en-US'
+    return (Get-DefaultCulture)
 }
-$Global:SourceTextPreparedLanguagesDir = Invoke-SourceTextLanguagePreparation -ScriptRoot $PSScriptRoot
-if ($Language -eq 'en-US') {
+Set-SourceTextPreparedLanguagesDir -Value (Invoke-SourceTextLanguagePreparation -ScriptRoot $PSScriptRoot)
+if ($Language -eq (Get-DefaultCulture)) {
     $availableCultures = @()
-    if ($Global:SourceTextPreparedLanguagesDir -and (Test-Path $Global:SourceTextPreparedLanguagesDir)) {
-        $availableCultures = @(Get-ChildItem -Path $Global:SourceTextPreparedLanguagesDir -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'WinToolkit.psd1') } | ForEach-Object { $_.Name })
+    $preparedDir = Get-SourceTextPreparedLanguagesDir
+    if ($preparedDir -and (Test-Path $preparedDir)) {
+        $availableCultures = @(Get-ChildItem -Path $preparedDir -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'WinToolkit.psd1') } | ForEach-Object { $_.Name })
     }
     $Language = Get-SourceTextAutoDetectedLanguage -AvailableCultures ($availableCultures -join ',')
 }
@@ -3280,7 +3371,7 @@ function Write-StyledMessage {
         [string]$Text,
         [switch]$NoNewline
     )
-    $style = $Global:MsgStyles[$Type]
+    $style = (Get-MsgStyles)[$Type]
     $timestamp = Get-Date -Format "HH:mm:ss"
     $displayText = $Text
     Write-Host "[$timestamp] $($style.Icon) $displayText" -ForegroundColor $style.Color -NoNewline:$NoNewline
@@ -3336,10 +3427,11 @@ function Write-ProgressUpdate {
 }
 function Get-SpinnerChar {
     param([ref]$Index)
-    if (-not $Global:Spinners -or $Global:Spinners.Length -eq 0) { return '' }
-    $position = $Index.Value % $Global:Spinners.Length
+    $spinners = Get-Spinners
+    if (-not $spinners -or $spinners.Length -eq 0) { return '' }
+    $position = $Index.Value % $spinners.Length
     $Index.Value++
-    return $Global:Spinners[$position]
+    return $spinners[$position]
 }
 function Show-Header {
     param([string]$SubTitle)
@@ -3573,14 +3665,15 @@ function Get-WindowsCompatibility {
     return 'Unsupported'
 }
 function Get-SystemInfo {
-    if ($Global:SystemInfoCache) { return $Global:SystemInfoCache }
+    $cached = Get-SystemInfoCache
+    if ($cached) { return $cached }
     try {
         $osInfo = Get-CimInstance Win32_OperatingSystem
         $computerInfo = Get-CimInstance Win32_ComputerSystem
         $diskInfo = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
         $build = [int]$osInfo.BuildNumber
         $ver = Get-WindowsDisplayVersion -Build $build
-        $Global:SystemInfoCache = @{
+        Set-SystemInfoCache -Value @{
             ProductName    = $osInfo.Caption -replace 'Microsoft ', ''
             BuildNumber    = $build
             DisplayVersion = $ver
@@ -3592,7 +3685,7 @@ function Get-SystemInfo {
             FreeDisk       = [Math]::Round($diskInfo.FreeSpace / 1GB, 0)
             FreePercentage = [Math]::Round(($diskInfo.FreeSpace / $diskInfo.Size) * 100, 0)
         }
-        return $Global:SystemInfoCache
+        return Get-SystemInfoCache
     }
     catch { return $null }
 }
@@ -3736,7 +3829,7 @@ function VcardAnalizer {
     else {
         Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'uiText.noKnownStableDriversFoundForTheDetectedGpus')
     }
-    $Global:VcardAnalysisResult = $analysis
+    Set-VcardAnalysisResult -Value $analysis
     return $analysis
 }
 function Initialize-ToolkitPaths {
@@ -4044,7 +4137,7 @@ function Invoke-ToolkitReboot {
     )
     if ([string]::IsNullOrWhiteSpace($Message)) { $Message = Get-SourceTextLoc 'sourceText.operationCompleted' }
     if ($SuppressIndividualReboot) {
-        $Global:NeedsFinalReboot = $true
+        Set-NeedsFinalReboot
         Write-StyledMessage -Type 'Info' -Text ("🚫 " + (Get-SourceTextLoc 'uiText.individualRestartSuppressedAFinalRebootWillBeHandled'))
     }
     else {
@@ -9157,7 +9250,7 @@ if (-not $ImportOnly -and -not $Global:GuiSessionActive) {
                 return
             }
             for ($i = 0; $i -lt $languages.Count; $i++) {
-                $marker = if ($languages[$i].Code -eq $Global:SourceTextLanguage) { '*' } else { ' ' }
+                $marker = if ($languages[$i].Code -eq (Get-SourceTextLanguage)) { '*' } else { ' ' }
                 $aiTag = if ($languages[$i].AiTranslated) { ' [AI Trad.]' } else { '' }
                 Write-Host "💎 [$($i + 1)] $marker $($languages[$i].NativeName) ($($languages[$i].Code))$aiTag" -ForegroundColor White
             }
@@ -9257,8 +9350,8 @@ if (-not $ImportOnly -and -not $Global:GuiSessionActive) {
             Start-Sleep -Seconds 2
             continue
         }
-        $Global:ExecutionLog = @()
-        $Global:NeedsFinalReboot = $false
+        Reset-ExecutionLog
+        Set-NeedsFinalReboot -Value:$false
         $isMultiScript = ($selections.Count -gt 1)
         Write-Host ''
         if ($isMultiScript) {
@@ -9278,17 +9371,17 @@ if (-not $ImportOnly -and -not $Global:GuiSessionActive) {
             try {
                 if ($isMultiScript) { & ([scriptblock]::Create("$($scriptToRun.Name) -SuppressIndividualReboot")) }
                 else { & $ExecutionContext.InvokeCommand.GetCommand($scriptToRun.Name, 'Function') }
-                $Global:ExecutionLog += @{ Name = $scriptDescription; Success = $true }
+                Add-ExecutionLogEntry -Name $scriptDescription -Success $true
             }
             catch {
                 Write-StyledMessage -Type 'Error' -Text (Get-SourceTextLoc 'run.error' -Args @($scriptDescription, $_.Exception.Message))
-                $Global:ExecutionLog += @{ Name = $scriptDescription; Success = $false; Error = $_.Exception.Message }
+                Add-ExecutionLogEntry -Name $scriptDescription -Success $false -Error $_.Exception.Message
             }
             Write-Host ''
         }
         if ($isMultiScript) {
             Write-Host ''
-            $tableRows = $Global:ExecutionLog | ForEach-Object {
+            $tableRows = Get-ExecutionLog | ForEach-Object {
                 @{ Operation = $_.Name; Status = if ($_.Success) { "✅ $(Get-SourceTextLoc 'summary.completed')" } else { "❌ $(Get-SourceTextLoc 'summary.error')" }; Detail = if ($_.Error) { $_.Error } else { '' } }
             }
             Show-ConsoleTable -Rows $tableRows -Columns @(
@@ -9298,7 +9391,7 @@ if (-not $ImportOnly -and -not $Global:GuiSessionActive) {
             ) -Title "📊 $(Get-SourceTextLoc 'summary.title')"
             Write-Host ''
         }
-        if ($Global:NeedsFinalReboot) {
+        if (Get-NeedsFinalReboot) {
             Write-StyledMessage -Type 'Warning' -Text (Get-SourceTextLoc 'reboot.required')
             if (Start-InterruptibleCountdown -Seconds $CountdownSeconds -Message (Get-SourceTextLoc 'reboot.countdown')) {
                 Restart-Computer -Force
