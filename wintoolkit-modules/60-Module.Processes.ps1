@@ -369,7 +369,7 @@ function Invoke-ToolkitReboot {
     )
     if ([string]::IsNullOrWhiteSpace($Message)) { $Message = Get-SourceTextLoc 'sourceText.operationCompleted' }
     if ($SuppressIndividualReboot) {
-        $Global:NeedsFinalReboot = $true
+        Set-NeedsFinalReboot
         Write-StyledMessage -Type 'Info' -Text ("🚫 " + (Get-SourceTextLoc 'uiText.individualRestartSuppressedAFinalRebootWillBeHandled'))
     }
     else {
