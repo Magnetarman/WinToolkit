@@ -24,7 +24,7 @@ function Stop-ToolkitProcesses {
 function Release-ComObject {
     <#
     .SYNOPSIS
-        Rilascia in modo pulito un singolo oggetto COM per evitare processi zombie.
+        Cleanly releases a single COM object to avoid zombie processes.
     #>
     param([object]$ComObject)
     if ($null -eq $ComObject) { return }
@@ -42,7 +42,7 @@ function Release-ComObject {
 function Release-ComObjects {
     <#
     .SYNOPSIS
-        Rilascia in sequenza più oggetti COM ed esegue una sola raccolta GC finale.
+        Releases multiple COM objects in sequence and performs a single final GC collection.
         Da preferire a Release-ComObject in loop (es. enumerazione item Outlook):
         la GC per-elemento rende la pulizia di migliaia di COM lentissima.
         -SkipGC: salta la raccolta GC (utile dentro loop lunghi; rilanciare
