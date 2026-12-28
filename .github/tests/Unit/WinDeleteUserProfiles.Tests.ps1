@@ -15,6 +15,14 @@ Describe 'WinDeleteUserProfiles safe regressions' {
         $loggingPath = Join-Path $script:RepoRoot 'wintoolkit-modules\30-Module.Logging.ps1'
         $processesPath = Join-Path $script:RepoRoot 'wintoolkit-modules\60-Module.Processes.ps1'
         $uiPath = Join-Path $script:RepoRoot 'wintoolkit-modules\20-Module.UI.ps1'
+        $statePath = Join-Path $script:RepoRoot 'wintoolkit-modules\05-Module.State.ps1'
+
+        # The localization and UI helpers read their dependencies from the state
+        # module (05-Module.State.ps1). Load it first so its functions are available
+        # and the localization definitions below take precedence, matching build order.
+        $script:SavedState = $Global:WinToolkitState
+        $global:ToolkitVersion = '4.2.0'
+        . (Join-Path $script:RepoRoot 'wintoolkit-modules\05-Module.State.ps1')
 
         $definitions = @(
             @{ Path = $toolPath; Name = 'Write-ProfileCleanupMessage' },
@@ -37,7 +45,13 @@ Describe 'WinDeleteUserProfiles safe regressions' {
             @{ Path = $processesPath; Name = 'Remove-ItemSafely' },
             @{ Path = $uiPath; Name = 'Write-StyledMessage' },
             @{ Path = $uiPath; Name = 'Clear-ProgressLine' },
-            @{ Path = $uiPath; Name = 'Write-ProgressUpdate' }
+            @{ Path = $uiPath; Name = 'Write-ProgressUpdate' },
+            @{ Path = $statePath; Name = 'Get-WtState' },
+            @{ Path = $statePath; Name = 'Get-DefaultCulture' },
+            @{ Path = $statePath; Name = 'Get-SourceTextKeyAliases' },
+            @{ Path = $statePath; Name = 'Get-MsgStyles' },
+            @{ Path = $statePath; Name = 'Get-SourceTextLanguageData' },
+            @{ Path = $statePath; Name = 'Get-SourceTextDefaultLanguageData' }
         )
         foreach ($definition in $definitions) {
             $path = if ($CompiledScriptPath) { $CompiledScriptPath } else { $definition.Path }
@@ -94,7 +108,7 @@ Describe 'WinDeleteUserProfiles safe regressions' {
         foreach ($name in @(
             'SourceTextLanguageData', 'SourceTextDefaultLanguageData', 'SourceTextKeyAliases',
             'CurrentLogFile', 'CurrentToolName', 'Spinners', 'GuiSessionActive', 'MsgStyles',
-            'ProgressLineStart', 'ProgressLineRows'
+            'ProgressLineStart', 'ProgressLineRows', 'WinToolkitState'
         )) {
             $variable = Get-Variable -Name $name -Scope Global -ErrorAction SilentlyContinue
             $script:SavedGlobals[$name] = @{ Exists = $null -ne $variable; Value = if ($variable) { $variable.Value } else { $null } }
@@ -116,6 +130,17 @@ Describe 'WinDeleteUserProfiles safe regressions' {
             Success = @{ Icon = '[SUCCESS]'; Color = 'Green' }
             Warning = @{ Icon = '[WARNING]'; Color = 'Yellow' }
             Error = @{ Icon = '[ERROR]'; Color = 'Red' }
+        }
+        # Keep the state module in sync with the globals the suite sets, since its
+        # accessors read $Global:WinToolkitState rather than the individual globals.
+        foreach ($stateKey in @(
+            'SourceTextLanguageData', 'SourceTextDefaultLanguageData', 'SourceTextKeyAliases',
+            'CurrentLogFile', 'CurrentToolName', 'Spinners', 'GuiSessionActive',
+            'MsgStyles', 'ProgressLineStart', 'ProgressLineRows'
+        )) {
+            if ($Global:WinToolkitState -and $Global:WinToolkitState.Contains($stateKey)) {
+                $Global:WinToolkitState[$stateKey] = (Get-Variable -Name $stateKey -Scope Global -ValueOnly)
+            }
         }
         $script:ConsoleMessages = [System.Collections.Generic.List[string]]::new()
         Set-Content -LiteralPath $Global:CurrentLogFile -Value '' -Encoding UTF8
@@ -140,6 +165,7 @@ Describe 'WinDeleteUserProfiles safe regressions' {
                 Remove-Variable -Name $name -Scope Global -ErrorAction SilentlyContinue
             }
         }
+        $Global:WinToolkitState = $script:SavedState
     }
 
     Context 'Local account cleanup orchestration' {
