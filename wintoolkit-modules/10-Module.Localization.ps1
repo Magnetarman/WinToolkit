@@ -1,29 +1,11 @@
 
 
-# Frame set used by every spinner loop (Invoke-WithSpinner / Invoke-ExternalCommandWithLog).
-# It MUST stay initialized here: those loops index it with '% $Global:Spinners.Length'
-# and a null/empty array would raise 'Attempted to divide by zero.' on the first tick.
-$Global:Spinners = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'.ToCharArray()
-$Global:MsgStyles = @{
-    Success  = @{ Icon = '✅'; Color = 'Green' }
-    Warning  = @{ Icon = '⚠️'; Color = 'Yellow' }
-    Error    = @{ Icon = '❌'; Color = 'Red' }
-    Info     = @{ Icon = '💎'; Color = 'Cyan' }
-    Progress = @{ Icon = '🔄'; Color = 'Magenta' }
-    Question = @{ Icon = '❓'; Color = 'Cyan' }
-}
-$Global:ExecutionLog = @()
-$Global:NeedsFinalReboot = $false
-$Global:SourceTextLanguage = 'en-US'
-$Global:SourceTextLanguageData = $null
-$Global:SourceTextDefaultLanguageData = $null
-$Global:SourceTextEmbeddedLanguageData = @{}
-$Global:SourceTextPreparedLanguagesDir = $null
-$Global:SourceTextKeyAliases = @{}
+
 
 function Get-SourceTextLanguageDirectory {
-    if ($Global:SourceTextPreparedLanguagesDir -and (Test-Path $Global:SourceTextPreparedLanguagesDir)) {
-        return $Global:SourceTextPreparedLanguagesDir
+    $prepared = Get-SourceTextPreparedLanguagesDir
+    if ($prepared -and (Test-Path $prepared)) {
+        return $prepared
     }
     $root = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
     $candidate = Join-Path $root 'languages'
@@ -63,9 +45,9 @@ function Get-AvailableSourceTextLanguages {
 function Import-SourceTextLanguageFile {
     param([string]$LanguageCode)
 
-    # The compiler embeds the matching catalogues so stale downloads cannot hide new messages or warnings.
-    if ($Global:SourceTextEmbeddedLanguageData -and $Global:SourceTextEmbeddedLanguageData.ContainsKey($LanguageCode)) {
-        return $Global:SourceTextEmbeddedLanguageData[$LanguageCode].Clone()
+    $embedded = Get-SourceTextEmbeddedLanguageData
+    if ($embedded -and $embedded.ContainsKey($LanguageCode)) {
+        return $embedded[$LanguageCode].Clone()
     }
 
     # Source checkouts use their bundled files first; downloaded cultures remain available as a fallback.
@@ -93,20 +75,20 @@ function Import-SourceTextLanguageFile {
 
 
 function Set-SourceTextLanguage {
-    param([string]$LanguageCode = 'en-US')
+    param([string]$LanguageCode = (Get-DefaultCulture))
 
-    $defaultData = Import-SourceTextLanguageFile -LanguageCode 'en-US'
-    if ($defaultData) { $Global:SourceTextDefaultLanguageData = $defaultData }
+    $defaultData = Import-SourceTextLanguageFile -LanguageCode (Get-DefaultCulture)
+    if ($defaultData) { Set-SourceTextDefaultLanguageData -Value $defaultData }
 
     $languageData = Import-SourceTextLanguageFile -LanguageCode $LanguageCode
     if (-not $languageData) {
-        $LanguageCode = 'en-US'
+        $LanguageCode = (Get-DefaultCulture)
         $languageData = $defaultData
     }
 
     if ($languageData) {
-        $Global:SourceTextLanguage = $LanguageCode
-        $Global:SourceTextLanguageData = $languageData
+        Set-WtState -Key 'SourceTextLanguage' -Value $LanguageCode
+        Set-SourceTextLanguageData -Value $languageData
     }
 }
 
@@ -118,27 +100,35 @@ function Get-SourceTextLoc {
     )
 
     $k = $Key
-    if ($Global:SourceTextKeyAliases -and $Global:SourceTextKeyAliases.ContainsKey($k)) {
-        $k = $Global:SourceTextKeyAliases[$k]
+    $aliases = Get-SourceTextKeyAliases
+    if ($aliases -and $aliases.ContainsKey($k)) {
+        $k = $aliases[$k]
     }
 
     $value = $null
-    if ($Global:SourceTextLanguageData -and $Global:SourceTextLanguageData.ContainsKey($k)) {
-        $value = [string]$Global:SourceTextLanguageData[$k]
-    }
-    elseif ($Global:SourceTextDefaultLanguageData -and $Global:SourceTextDefaultLanguageData.ContainsKey($k)) {
-        $value = [string]$Global:SourceTextDefaultLanguageData[$k]
+    $langData = Get-SourceTextLanguageData
+    if ($langData -and $langData.ContainsKey($k)) {
+        $value = [string]$langData[$k]
     }
     else {
-        # Strip trailing digits and retry: collapses numeric duplicate keys
-        # (e.g. sourceText.completed2 -> sourceText.completed) without breaking call sites.
-        if ($k -match '^(.*?)(\d+)$') {
-            $stem = $Matches[1]
-            if ($Global:SourceTextLanguageData -and $Global:SourceTextLanguageData.ContainsKey($stem)) {
-                $value = [string]$Global:SourceTextLanguageData[$stem]
-            }
-            elseif ($Global:SourceTextDefaultLanguageData -and $Global:SourceTextDefaultLanguageData.ContainsKey($stem)) {
-                $value = [string]$Global:SourceTextDefaultLanguageData[$stem]
+        $defaultData = Get-SourceTextDefaultLanguageData
+        if ($defaultData -and $defaultData.ContainsKey($k)) {
+            $value = [string]$defaultData[$k]
+        }
+        else {
+            # Strip trailing digits and retry: collapses numeric duplicate keys
+            # (e.g. sourceText.completed2 -> sourceText.completed) without breaking call sites.
+            if ($k -match '^(.*?)(\d+)$') {
+                $stem = $Matches[1]
+                if ($langData -and $langData.ContainsKey($stem)) {
+                    $value = [string]$langData[$stem]
+                }
+                else {
+                    $defaultData = Get-SourceTextDefaultLanguageData
+                    if ($defaultData -and $defaultData.ContainsKey($stem)) {
+                        $value = [string]$defaultData[$stem]
+                    }
+                }
             }
         }
     }
@@ -300,14 +290,15 @@ function Get-SourceTextAutoDetectedLanguage {
     foreach ($culture in $availableList) {
         if ($culture.Split('-')[0] -eq $neutralSystem) { return $culture }
     }
-    return 'en-US'
+    return (Get-DefaultCulture)
 }
 
-$Global:SourceTextPreparedLanguagesDir = Invoke-SourceTextLanguagePreparation -ScriptRoot $PSScriptRoot
-if ($Language -eq 'en-US') {
+Set-SourceTextPreparedLanguagesDir -Value (Invoke-SourceTextLanguagePreparation -ScriptRoot $PSScriptRoot)
+if ($Language -eq (Get-DefaultCulture)) {
     $availableCultures = @()
-    if ($Global:SourceTextPreparedLanguagesDir -and (Test-Path $Global:SourceTextPreparedLanguagesDir)) {
-        $availableCultures = @(Get-ChildItem -Path $Global:SourceTextPreparedLanguagesDir -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'WinToolkit.psd1') } | ForEach-Object { $_.Name })
+    $preparedDir = Get-SourceTextPreparedLanguagesDir
+    if ($preparedDir -and (Test-Path $preparedDir)) {
+        $availableCultures = @(Get-ChildItem -Path $preparedDir -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'WinToolkit.psd1') } | ForEach-Object { $_.Name })
     }
     $Language = Get-SourceTextAutoDetectedLanguage -AvailableCultures ($availableCultures -join ',')
 }
