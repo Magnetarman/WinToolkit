@@ -68,7 +68,7 @@ function Write-StyledMessage {
         [string]$Text,
         [switch]$NoNewline
     )
-    $style = $Global:MsgStyles[$Type]
+    $style = (Get-MsgStyles)[$Type]
     $timestamp = Get-Date -Format "HH:mm:ss"
     $displayText = $Text
     Write-Host "[$timestamp] $($style.Icon) $displayText" -ForegroundColor $style.Color -NoNewline:$NoNewline
