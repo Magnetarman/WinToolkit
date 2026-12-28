@@ -26,7 +26,7 @@ if (-not $Global:WinToolkitState) {
         SourceTextLanguage           = (Get-DefaultCulture)
         SourceTextLanguageData       = $null
         SourceTextDefaultLanguageData= $null
-SourceTextEmbeddedLanguageData = $Global:SourceTextEmbeddedLanguageData
+        SourceTextEmbeddedLanguageData = $Global:SourceTextEmbeddedLanguageData
         SourceTextPreparedLanguagesDir = $null
         SourceTextKeyAliases         = @{}
         CurrentToolName              = $null
