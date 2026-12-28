@@ -1286,6 +1286,11 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'uiText.moduloWingetClient0' = 'WinGet Client module: {0}.'
         'uiText.monitoringTimerRestarted' = 'Monitoring timer restarted.'
         'uiText.nerdFontsInstalledSuccessfully' = 'Nerd Fonts installed successfully.'
+        'uiText.networkMeteredActivated0' = 'Metered connection ACTIVATED for ''{0}''.'
+        'uiText.networkMeteredError0' = 'Error during network optimization: {0}'
+        'uiText.networkMeteredNoActiveConnection0' = 'No active Internet connection found for optimization.'
+        'uiText.networkMeteredOptimizing0' = 'Network metered connection block optimization...'
+        'uiText.networkMeteredPrivate0' = 'Network ''{0}'' set as PRIVATE.'
         'uiText.newCoreVersion0AvailableCurrent1DownloadInProgress' = 'New Core version ({0}) available (current: {1}). Download in progress.'
         'uiText.noEndpointFoundInTemplateSkipping0' = 'No endpoint found in template. Skip: {0}.'
         'uiText.noGuiOrCoreLogFilesFoundForReporting' = 'No GUI or Core log files found for reporting.'
@@ -1357,7 +1362,18 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'uiText.resettingWindowsUpdateServices' = 'Resetting Windows Update Services.'
         'uiText.resetWingetSources' = 'Reset Winget sources.'
         'uiText.resourceInitializationCoreScriptLoading' = 'RESOURCE INITIALIZATION - Core Script loading.'
+        'uiText.restartWindowsUpdateService0' = 'Restarting Windows Update service...'
+        'uiText.restartWindowsUpdateServiceError0' = 'Unable to restart wuauserv: {0}'
+        'uiText.restartWindowsUpdateServiceSuccess0' = 'Windows Update service restarted.'
         'uiText.restoreCompletedButWingetMayNotWork' = 'Restore completed but winget may not work.'
+        'uiText.restoreNetworkConnection0' = 'Restoring network connection...'
+        'uiText.restoreNetworkError0' = 'Error during network restoration: {0}'
+        'uiText.restoreNetworkFileSharingEnabled0' = 'File and printer sharing enabled.'
+        'uiText.restoreNetworkFileSharingError0' = 'Unable to enable file and printer sharing: {0}'
+        'uiText.restoreNetworkMeteredRemoved0' = 'Metered connection flag REMOVED for ''{0}''.'
+        'uiText.restoreNetworkNoActiveConnection0' = 'No active Internet connection found for restoration.'
+        'uiText.restoreNetworkPrivate0' = 'Network ''{0}'' set as PRIVATE.'
+        'uiText.restoreNetworkRestored0' = 'Connection restored on ''{0}''.'
         'uiText.retrieveUrlLatestReleaseOfWindowsTerminal' = 'Retrieve URL latest release of Windows Terminal.'
         'uiText.retrievingLatestPowershellRelease' = 'Retrieving latest PowerShell release.'
         'uiText.ripristinoDatabaseWinget' = 'Restoring Winget database.'
@@ -1465,6 +1481,9 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'uiText.windowsUpdateCacheCleared' = 'Windows Update cache cleared.'
         'uiText.windowsUpdateInstallationServiceCurrentlyRunning' = 'Windows Update Installation Service currently running'
         'uiText.windowsUpdateInstallationServiceIsRunning' = 'Windows update installation service is running'
+        'uiText.windowsUpdateSettingsApplied0' = 'Windows Update settings applied.'
+        'uiText.windowsUpdateSettingsConfiguring0' = 'Configuring Windows Update settings (Driver, Deferral, No-Reboot)...'
+        'uiText.windowsUpdateSettingsError0' = 'Error configuring Windows Update: {0}'
         'uiText.windowsUpdateStatusCheck' = 'Windows update status check...'
         'uiText.wingetAdvancedInstallationError0' = 'Winget advanced installation error: {0}.'
         'uiText.wingetAlreadyOperationalNoRepairsNecessary' = 'Winget already operational. No repairs necessary.'
@@ -2672,6 +2691,11 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'uiText.moduloWingetClient0' = 'Client Modulo WinGet: {0}.'
         'uiText.monitoringTimerRestarted' = 'Timer monitoraggio riavviato.'
         'uiText.nerdFontsInstalledSuccessfully' = 'Nerd Fonts installati con successo.'
+        'uiText.networkMeteredActivated0' = 'Connessione a consumo ATTIVATA per ''{0}''.'
+        'uiText.networkMeteredError0' = 'Errore durante l''ottimizzazione rete: {0}'
+        'uiText.networkMeteredNoActiveConnection0' = 'Nessuna connessione attiva a Internet trovata per l''ottimizzazione.'
+        'uiText.networkMeteredOptimizing0' = 'Ottimizzazione rete per blocco connessione a consumo...'
+        'uiText.networkMeteredPrivate0' = 'Rete ''{0}'' impostata come PRIVATA.'
         'uiText.newCoreVersion0AvailableCurrent1DownloadInProgress' = 'Nuova versione Core ({0}) disponibile (attuale: {1}). Download in corso.'
         'uiText.noEndpointFoundInTemplateSkipping0' = 'Nessun endpoint trovato nel modello. Saltare: {0}.'
         'uiText.noGuiOrCoreLogFilesFoundForReporting' = 'Nessun file log della GUI o del Core trovato per la segnalazione.'
@@ -2743,7 +2767,18 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'uiText.resettingWindowsUpdateServices' = 'Ripristino servizi Windows Update.'
         'uiText.resetWingetSources' = 'Reset sorgenti Winget.'
         'uiText.resourceInitializationCoreScriptLoading' = 'INIZIALIZZAZIONE RISORSE - Caricamento Core Script.'
+        'uiText.restartWindowsUpdateService0' = 'Riavvio servizio Windows Update...'
+        'uiText.restartWindowsUpdateServiceError0' = 'Impossibile riavviare wuauserv: {0}'
+        'uiText.restartWindowsUpdateServiceSuccess0' = 'Servizio Windows Update riavviato.'
         'uiText.restoreCompletedButWingetMayNotWork' = 'Ripristino completato ma winget potrebbe non funzionare.'
+        'uiText.restoreNetworkConnection0' = 'Ripristino connessione di rete...'
+        'uiText.restoreNetworkError0' = 'Errore durante il ripristino rete: {0}'
+        'uiText.restoreNetworkFileSharingEnabled0' = 'Condivisione file e stampanti attivata.'
+        'uiText.restoreNetworkFileSharingError0' = 'Impossibile attivare la condivisione file e stampanti: {0}'
+        'uiText.restoreNetworkMeteredRemoved0' = 'Flag connessione a consumo RIMOSSO per ''{0}''.'
+        'uiText.restoreNetworkNoActiveConnection0' = 'Nessuna connessione attiva a Internet trovata per il ripristino.'
+        'uiText.restoreNetworkPrivate0' = 'Rete ''{0}'' impostata come PRIVATA.'
+        'uiText.restoreNetworkRestored0' = 'Connessione ripristinata su ''{0}''.'
         'uiText.retrieveUrlLatestReleaseOfWindowsTerminal' = 'Recupero URL ultima release di Windows Terminal.'
         'uiText.retrievingLatestPowershellRelease' = 'Recupero ultima versione di PowerShell.'
         'uiText.ripristinoDatabaseWinget' = 'Ripristino database Winget.'
@@ -2851,6 +2886,9 @@ $Global:SourceTextEmbeddedLanguageData = @{
         'uiText.windowsUpdateCacheCleared' = 'La cache di Windows Update è stata cancellata.'
         'uiText.windowsUpdateInstallationServiceCurrentlyRunning' = 'Servizio installazione aggiornamenti Windows attualmente in esecuzione'
         'uiText.windowsUpdateInstallationServiceIsRunning' = 'Il servizio di installazione degli aggiornamenti di Windows è in esecuzione'
+        'uiText.windowsUpdateSettingsApplied0' = 'Impostazioni Windows Update applicate.'
+        'uiText.windowsUpdateSettingsConfiguring0' = 'Configurazione impostazioni Windows Update (Driver, Deferral, No-Reboot)...'
+        'uiText.windowsUpdateSettingsError0' = 'Errore configurazione Windows Update: {0}'
         'uiText.windowsUpdateStatusCheck' = 'Controllo stato aggiornamenti Windows...'
         'uiText.wingetAdvancedInstallationError0' = 'Errore installazione avanzata Winget: {0}.'
         'uiText.wingetAlreadyOperationalNoRepairsNecessary' = 'Winget già operativo. Nessuna riparazione necessaria.'
@@ -3827,9 +3865,14 @@ function Invoke-ExternalCommandWithLog {
     catch {
         $exitCode = if ($null -ne $exitCode) { $exitCode } else { -1 }
         if ($_.Exception.Message -match 'Timeout') { $timedOut = $true }
-        if ($proc -and -not $proc.HasExited) {
-            try { $proc.Kill() } catch {
-                Write-Warning "wintoolkit-modules\60-Module.Processes.ps1, Invoke-ExternalCommandWithLog 4: $($_.Exception.Message)"
+        if ($proc) {
+            try {
+                if (-not $proc.HasExited) { $proc.Kill() }
+            }
+            catch {
+                if ($_.Exception.Message -notmatch 'No process is associated|already exited') {
+                    Write-Warning "wintoolkit-modules\60-Module.Processes.ps1, Invoke-ExternalCommandWithLog 4: $($_.Exception.Message)"
+                }
             }
         }
         Write-ToolkitLog -Level 'ERROR' -Message (Get-SourceTextLoc 'uiText.exceptionWhileRunningExternalCommand') -Context @{
