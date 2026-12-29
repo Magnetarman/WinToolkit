@@ -461,6 +461,32 @@ function Write-UnifiedLog {
     }
 }
 
+function Stop-GuiTranscript {
+    <#
+    .SYNOPSIS
+        Arresta una trascrizione PowerShell attiva, ignorando silenziosamente l'errore
+        "L'host non è attualmente in fase di trascrizione" (PSInvalidOperationException).
+
+    .DESCRIPTION
+        Pattern DRY condiviso con lo script core (WinToolkit.ps1 / 30-Module.Logging.ps1).
+        Evita di duplicare il try/catch con controllo su FullyQualifiedErrorId in ogni punto
+        del GUI dove si chiama Stop-Transcript.
+    #>
+    [CmdletBinding()]
+    param()
+
+    try {
+        Stop-Transcript -ErrorAction Stop
+    }
+    catch {
+        if (-not ($_.FullyQualifiedErrorId -eq 'InvalidOperation,Microsoft.PowerShell.Commands.StopTranscriptCommand' -and
+            $_.Exception.InnerException -is [System.Management.Automation.PSInvalidOperationException])) {
+            Write-Warning "WinToolkit_GUI.ps1, Stop-GuiTranscript: $($_.Exception.Message)"
+        }
+    }
+}
+
+
 
 # =============================================================================
 # CORE SCRIPT LOADER MODULE
@@ -965,12 +991,7 @@ $Global:ToolScriptsLoadedCount = 0
 # Create log directory
 try {
     [System.IO.Directory]::CreateDirectory($LogDirectory) | Out-Null
-    try { Stop-Transcript -ErrorAction Stop } catch {
-        if (-not ($_.FullyQualifiedErrorId -eq 'InvalidOperation,Microsoft.PowerShell.Commands.StopTranscriptCommand' -and
-            $_.Exception.InnerException -is [System.Management.Automation.PSInvalidOperationException])) {
-            Write-Warning "WinToolkit_GUI.ps1, script scope 1: $($_.Exception.Message)"
-        }
-    }
+    Stop-GuiTranscript
     Start-Transcript -Path $mainLog -Append -Force | Out-Null
     Write-Host (Get-SourceTextLoc 'uiText.infoLoggingInitializedTo0' -Args @($mainLog)) -ForegroundColor Cyan
 }
@@ -2934,13 +2955,10 @@ $window.Add_Closing({
             $Global:JobMonitorTimer = $null
         }
         try {
-            Stop-Transcript -ErrorAction Stop
+            Stop-GuiTranscript
         }
         catch {
-            if (-not ($_.FullyQualifiedErrorId -eq 'InvalidOperation,Microsoft.PowerShell.Commands.StopTranscriptCommand' -and
-                $_.Exception.InnerException -is [System.Management.Automation.PSInvalidOperationException])) {
-                Write-Warning "WinToolkit_GUI.ps1, script scope 2: $($_.Exception.Message)"
-            }
+            Write-Warning "WinToolkit_GUI.ps1, script scope 2: $($_.Exception.Message)"
         }
     })
 
@@ -2949,12 +2967,9 @@ $window.ShowDialog() | Out-Null
 
 # Cleanup on exit
 try {
-    Stop-Transcript -ErrorAction Stop
+    Stop-GuiTranscript
 }
 catch {
-    if (-not ($_.FullyQualifiedErrorId -eq 'InvalidOperation,Microsoft.PowerShell.Commands.StopTranscriptCommand' -and
-        $_.Exception.InnerException -is [System.Management.Automation.PSInvalidOperationException])) {
-        Write-Warning "WinToolkit_GUI.ps1, script scope 3: $($_.Exception.Message)"
-    }
+    Write-Warning "WinToolkit_GUI.ps1, script scope 3: $($_.Exception.Message)"
 }
 
