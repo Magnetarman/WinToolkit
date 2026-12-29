@@ -965,8 +965,11 @@ $Global:ToolScriptsLoadedCount = 0
 # Create log directory
 try {
     [System.IO.Directory]::CreateDirectory($LogDirectory) | Out-Null
-    try { Stop-Transcript -ErrorAction SilentlyContinue | Out-Null } catch {
-        Write-Warning "WinToolkit_GUI.ps1, script scope 1: $($_.Exception.Message)"
+    try { Stop-Transcript -ErrorAction Stop } catch {
+        if (-not ($_.FullyQualifiedErrorId -eq 'InvalidOperation,Microsoft.PowerShell.Commands.StopTranscriptCommand' -and
+            $_.Exception.InnerException -is [System.Management.Automation.PSInvalidOperationException])) {
+            Write-Warning "WinToolkit_GUI.ps1, script scope 1: $($_.Exception.Message)"
+        }
     }
     Start-Transcript -Path $mainLog -Append -Force | Out-Null
     Write-Host (Get-SourceTextLoc 'uiText.infoLoggingInitializedTo0' -Args @($mainLog)) -ForegroundColor Cyan
@@ -2931,10 +2934,13 @@ $window.Add_Closing({
             $Global:JobMonitorTimer = $null
         }
         try {
-            Stop-Transcript -ErrorAction SilentlyContinue
+            Stop-Transcript -ErrorAction Stop
         }
         catch {
-            Write-Warning "WinToolkit_GUI.ps1, script scope 2: $($_.Exception.Message)"
+            if (-not ($_.FullyQualifiedErrorId -eq 'InvalidOperation,Microsoft.PowerShell.Commands.StopTranscriptCommand' -and
+                $_.Exception.InnerException -is [System.Management.Automation.PSInvalidOperationException])) {
+                Write-Warning "WinToolkit_GUI.ps1, script scope 2: $($_.Exception.Message)"
+            }
         }
     })
 
@@ -2943,9 +2949,12 @@ $window.ShowDialog() | Out-Null
 
 # Cleanup on exit
 try {
-    Stop-Transcript -ErrorAction SilentlyContinue
+    Stop-Transcript -ErrorAction Stop
 }
 catch {
-    Write-Warning "WinToolkit_GUI.ps1, script scope 3: $($_.Exception.Message)"
+    if (-not ($_.FullyQualifiedErrorId -eq 'InvalidOperation,Microsoft.PowerShell.Commands.StopTranscriptCommand' -and
+        $_.Exception.InnerException -is [System.Management.Automation.PSInvalidOperationException])) {
+        Write-Warning "WinToolkit_GUI.ps1, script scope 3: $($_.Exception.Message)"
+    }
 }
 
