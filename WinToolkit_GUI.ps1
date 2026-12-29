@@ -405,12 +405,24 @@ function Write-UnifiedLog {
     $logPrefix = "[$currentDateTime] [$Type]"
     $formattedMessage = "$logPrefix $Message"
 
-    # Write to console (unchanged)
-    try {
-        Write-Host "$formattedMessage" -ForegroundColor $consoleColors[$Type]
+    # Write to console + log file via Core's Write-StyledMessage when available (DRY),
+    # otherwise fall back to direct Write-Host (core not yet loaded).
+    $coreStyledAvailable = (Get-Command 'Write-StyledMessage' -ErrorAction SilentlyContinue) -ne $null
+    if ($coreStyledAvailable) {
+        try {
+            Write-StyledMessage -Type $Type -Text $Message
+        }
+        catch {
+            Write-Warning "WinToolkit_GUI.ps1, Write-UnifiedLog 1 (Core delegated): $($_.Exception.Message)"
+        }
     }
-    catch {
-        Write-Warning "WinToolkit_GUI.ps1, Write-UnifiedLog 1: $($_.Exception.Message)"
+    else {
+        try {
+            Write-Host "$formattedMessage" -ForegroundColor $consoleColors[$Type]
+        }
+        catch {
+            Write-Warning "WinToolkit_GUI.ps1, Write-UnifiedLog 1: $($_.Exception.Message)"
+        }
     }
 
     # Write to GUI OutputTextBox (if available)
@@ -2513,17 +2525,6 @@ function Start-NextScriptJob {
                 Write-Warning (Get-SourceTextLoc 'uiText.wintoolkitStyledMessageTagErrorErroreDurante01' -Args @(${Activity}, $($_.Exception.Message)))
                 return @{ Success = $false; Error = $_.Exception.Message }
             }
-        }
-
-
-        # Shim Write-StyledMessage to redirect styled messages from Core to Write-Warning with tags
-        function Write-StyledMessage {
-            param(
-                [ValidateSet('Success', 'Warning', 'Error', 'Info', 'Progress')][string]$Type,
-                [string]$Text
-            )
-            # Use Write-Warning to bypass Success Pipeline (prevent variable pollution)
-            Write-Warning (Get-SourceTextLoc 'uiText.wintoolkitStyledMessageTag01' -Args @($Type, $Text))
         }
 
 
