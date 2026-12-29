@@ -18,7 +18,7 @@ $Global:GuiSessionActive = $true
 # =============================================================================
 # GUI VERSION CONFIGURATION (Separate from Core Version)
 # =============================================================================
-$Global:GuiVersion = "3.1.0 (Build 15)"  # Format: CoreVersion.GuiBuildNumber
+$Global:GuiVersion = "3.1.0 (Build 16)"  # Format: CoreVersion.GuiBuildNumber
 
 # =============================================================================
 # CONFIGURATION AND CONSTANTS
@@ -494,6 +494,64 @@ function Stop-GuiTranscript {
         if (-not ($_.FullyQualifiedErrorId -eq 'InvalidOperation,Microsoft.PowerShell.Commands.StopTranscriptCommand' -and
             $_.Exception.InnerException -is [System.Management.Automation.PSInvalidOperationException])) {
             Write-Warning "WinToolkit_GUI.ps1, Stop-GuiTranscript: $($_.Exception.Message)"
+        }
+    }
+}
+
+function Set-GuiImageSource {
+    <#
+    .SYNOPSIS
+        Imposta l'origine di un controllo Image WPF caricando un'icona emoji o un file immagine.
+
+    .DESCRIPTION
+        Helper DRY che incapsula Get-EmojiIconPath -> Test-Path -> BitmapImage -> .Source
+        con try/catch unificato. Evita di duplicare lo stesso blocco in più punti del GUI.
+
+    .PARAMETER Control
+        Controllo Image WPF di destinazione.
+
+    .PARAMETER EmojiCharacter
+        Chiave emoji da passare a Get-EmojiIconPath.
+
+    .PARAMETER ImagePath
+        Percorso diretto a un file immagine (alternativa a EmojiCharacter).
+
+    .PARAMETER LogWarningKey
+        Chiave di localizzazione per il messaggio di warning in caso di errore (opzionale).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)]
+        [System.Windows.Controls.Image]$Control,
+
+        [Parameter(Mandatory=$false)]
+        [string]$EmojiCharacter,
+
+        [Parameter(Mandatory=$false)]
+        [string]$ImagePath,
+
+        [Parameter(Mandatory=$false)]
+        [string]$LogWarningKey
+    )
+
+    if (-not $Control) { return }
+
+    try {
+        $iconPath = $null
+        if ($PSBoundParameters.ContainsKey('ImagePath') -and $ImagePath) {
+            $iconPath = $ImagePath
+        }
+        elseif ($PSBoundParameters.ContainsKey('EmojiCharacter') -and $EmojiCharacter) {
+            $iconPath = Get-EmojiIconPath -EmojiCharacter $EmojiCharacter
+        }
+
+        if ($iconPath -and (Test-Path $iconPath)) {
+            $Control.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri]$iconPath)
+        }
+    }
+    catch {
+        if ($LogWarningKey) {
+            Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc $LogWarningKey) -GuiColor "#FFA500"
         }
     }
 }
