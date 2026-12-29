@@ -2501,18 +2501,27 @@ function Start-NextScriptJob {
 
 
         # Shim Invoke-WithSpinner - GUI version adapts progress reporting for scripts using Invoke-WithSpinner
-        function Invoke-WithSpinner {
-            [CmdletBinding()]
-            param(
-                [Parameter(Mandatory = $true)][string]$Activity,
-                [Parameter(Mandatory = $true)][scriptblock]$Action,
-                [Parameter(Mandatory = $false)][int]$TimeoutSeconds = 300,
-                [Parameter(Mandatory = $false)][int]$UpdateInterval = 500,
-                [Parameter(Mandatory = $false)][switch]$Process,
-                [Parameter(Mandatory = $false)][switch]$Job,
-                [Parameter(Mandatory = $false)][switch]$Timer,
-                [Parameter(Mandatory = $false)][scriptblock]$PercentUpdate
-            )
+function Invoke-WithSpinner {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$Activity,
+        [Parameter(Mandatory = $true)][scriptblock]$Action = { },
+        [Parameter(Mandatory = $false)][int]$TimeoutSeconds = 300,
+        [Parameter(Mandatory = $false)][int]$UpdateInterval = 500,
+        [Parameter(Mandatory = $false)][switch]$Process,
+        [Parameter(Mandatory = $false)][switch]$Job,
+        [Parameter(Mandatory = $false)][switch]$Timer,
+        [Parameter(Mandatory = $false)][scriptblock]$PercentUpdate,
+        [string]$Command,
+        [string[]]$Arguments = @(),
+        [string]$LogContextKey = ''
+    )
+
+    # Delegate to core's Invoke-ExternalCommandWithLog when -Command is provided
+    if ($Command) {
+        return Invoke-ExternalCommandWithLog -Command $Command -Arguments $Arguments `
+            -TimeoutSeconds $TimeoutSeconds -Activity $Activity -UpdateInterval $UpdateInterval -LogContextKey $LogContextKey
+    }
 
             $startTime = Get-Date
             $percent = 0
