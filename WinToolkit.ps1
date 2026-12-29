@@ -3573,8 +3573,11 @@ function Remove-ShortcutsByNamePattern {
 function Start-ToolkitLog {
     param([string]$ToolName)
     $Global:CurrentToolName = $ToolName
-    try { Stop-Transcript -ErrorAction SilentlyContinue } catch {
-        Write-Warning "wintoolkit-modules\30-Module.Logging.ps1, Start-ToolkitLog 1: $($_.Exception.Message)"
+    try { Stop-Transcript -ErrorAction Stop } catch {
+        if (-not ($_.FullyQualifiedErrorId -eq 'InvalidOperation,Microsoft.PowerShell.Commands.StopTranscriptCommand' -and
+            $_.Exception.InnerException -is [System.Management.Automation.PSInvalidOperationException])) {
+            Write-Warning "wintoolkit-modules\30-Module.Logging.ps1, Start-ToolkitLog 1: $($_.Exception.Message)"
+        }
     }
     $dateTime = Get-Date -Format "yyyy-MM-dd_HH-mm-ss"
     $logdir = $AppConfig.Paths.Logs
