@@ -3380,6 +3380,10 @@ function Write-StyledMessage {
         [string]$Text,
         [switch]$NoNewline
     )
+    if ($Global:GuiSessionActive) {
+        Write-Warning "[WINTOOLKIT_STYLED_MESSAGE_TAG] ${Type}: ${Text}"
+        return
+    }
     $style = (Get-MsgStyles)[$Type]
     $timestamp = Get-Date -Format "HH:mm:ss"
     $displayText = $Text
