@@ -72,7 +72,7 @@ function Write-StyledMessage {
     # route it to the RichTextBox. Avoids duplicating a Write-StyledMessage shim
     # in every GUI job runspace (DRY: single source of truth in the core).
     if ($Global:GuiSessionActive) {
-        Write-Warning "[WINTOOLKIT_STYLED_MESSAGE_TAG] $Type: $Text"
+        Write-Warning "[WINTOOLKIT_STYLED_MESSAGE_TAG] ${Type}: ${Text}"
         return
     }
     $style = (Get-MsgStyles)[$Type]
