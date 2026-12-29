@@ -558,6 +558,53 @@ function Set-GuiImageSource {
 
 
 
+function Write-GuiLog {
+    <#
+    .SYNOPSIS
+        Wrapper tipizzato attorno a Write-UnifiedLog con colori predefiniti per tipo.
+
+    .DESCRIPTION
+        Elimina la ripetizione dei codici colore esadecimali ("#FFA500", "#FF0000",
+        "#00FF00", "#00CED1") in ogni chiamata a Write-UnifiedLog.
+        Se GuiColor non e' specificato, viene usato il default per il tipo.
+
+    .PARAMETER Type
+        Tipo di messaggio: Info, Warning, Error, Success, Progress.
+
+    .PARAMETER Message
+        Messaggio da registrare (già localizzato o letterale).
+
+    .PARAMETER GuiColor
+        Colore esadecimale opzionale. Se omesso, si usa il default del tipo.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)]
+        [ValidateSet('Info','Warning','Error','Success','Progress')]
+        [string]$Type,
+
+        [Parameter(Mandatory=$true)]
+        [string]$Message,
+
+        [string]$GuiColor
+    )
+
+    if (-not $GuiColor) {
+        switch ($Type) {
+            'Info'    { $GuiColor = "#00CED1" }
+            'Warning' { $GuiColor = "#FFA500" }
+            'Error'   { $GuiColor = "#FF0000" }
+            'Success' { $GuiColor = "#00FF00" }
+            'Progress' { $GuiColor = "#2196F3" }
+            default   { $GuiColor = "#B0B0B0" }
+        }
+    }
+
+    Write-UnifiedLog -Type $Type -Message $Message -GuiColor $GuiColor
+}
+
+
+
 # =============================================================================
 # CORE SCRIPT LOADER MODULE
 # =============================================================================
@@ -1862,46 +1909,12 @@ if ($LanguageComboBox) {
 
 # Set up ExecuteButton with the new style and initialize icons
 try {
-    # Initialize the Execute button icon
-    if ($ExecuteButtonImage) {
-        try {
-            $playIconPath = Get-EmojiIconPath -EmojiCharacter $emojiMappings.ExecuteButtonImage
-            if ($playIconPath -and (Test-Path $playIconPath)) {
-                $ExecuteButtonImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri]$playIconPath)
-            }
-        }
-        catch {
-            Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.couldNotLoadExecutebuttonIcon') -GuiColor "#FFA500"
-        }
-    }
+    # Initialize icons via shared helper
+    Set-GuiImageSource -Control $ExecuteButtonImage -EmojiCharacter $emojiMappings.ExecuteButtonImage -LogWarningKey 'uiText.couldNotLoadExecutebuttonIcon'
+    Set-GuiImageSource -Control $CategorySystemImage -EmojiCharacter $emojiMappings.CategorySystem -LogWarningKey 'uiText.couldNotLoadCategorysystemIcon'
+    Set-GuiImageSource -Control $OutputLogImage -EmojiCharacter $emojiMappings.OutputLogImage -LogWarningKey 'uiText.couldNotLoadOutputlogIcon'
 
-    # Initialize the CategorySystem (Gear) icon for "Available Functions"
-    if ($CategorySystemImage) {
-        try {
-            $gearIconPath = Get-EmojiIconPath -EmojiCharacter $emojiMappings.CategorySystem
-            if ($gearIconPath -and (Test-Path $gearIconPath)) {
-                $CategorySystemImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri]$gearIconPath)
-            }
-        }
-        catch {
-            Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.couldNotLoadCategorysystemIcon') -GuiColor "#FFA500"
-        }
-    }
-
-    # Initialize the OutputLog (Notebook) icon
-    if ($OutputLogImage) {
-        try {
-            $logIconPath = Get-EmojiIconPath -EmojiCharacter $emojiMappings.OutputLogImage
-            if ($logIconPath -and (Test-Path $logIconPath)) {
-                $OutputLogImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri]$logIconPath)
-            }
-        }
-        catch {
-            Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.couldNotLoadOutputlogIcon') -GuiColor "#FFA500"
-        }
-    }
-
-    # Initialize the Tool icon (WinToolkit logo header) - Remote fallback
+    # Initialize the Tool icon (WinToolkit logo header) - Remote fallback (logica ICO, non emoji)
     if ($ToolIconImage) {
         try {
             $localImgDir = Join-Path $env:LOCALAPPDATA "WinToolkit\images"
@@ -1961,21 +1974,15 @@ function Update-SystemInformationPanel {
                 $SysInfoRAM.Text = "$($sysInfo.TotalRAM) GB"
                 $SysInfoDisk.Text = Get-SourceTextLoc 'gui.diskFreeFormat' -Args @($sysInfo.FreePercentage, $sysInfo.FreeDisk, $sysInfo.TotalDisk)
 
-                # Set image sources
-                try {
-                    $SysInfoEditionImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri](Get-EmojiIconPath -EmojiCharacter $emojiMappings.SysInfoEditionImage))
-                    $SysInfoVersionImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri](Get-EmojiIconPath -EmojiCharacter $emojiMappings.SysInfoVersionImage))
-                    $SysInfoArchitectureImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri](Get-EmojiIconPath -EmojiCharacter $emojiMappings.SysInfoArchitectureImage))
-                    $SysInfoComputerNameImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri](Get-EmojiIconPath -EmojiCharacter $emojiMappings.SysInfoComputerNameImage))
-                    $SysInfoRAMImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri](Get-EmojiIconPath -EmojiCharacter $emojiMappings.SysInfoRAMImage))
-                    $SysInfoDiskImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri](Get-EmojiIconPath -EmojiCharacter $emojiMappings.SysInfoDiskImage))
-
-                    if ($SendErrorLogsImage) {
-                        $SendErrorLogsImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri](Get-EmojiIconPath -EmojiCharacter $emojiMappings.SendErrorLogsImage))
-                    }
-                }
-                catch {
-                    Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.couldNotLoadSomeIcons0' -Args @($($_.Exception.Message))) -GuiColor "#FFA500"
+                # Set image sources via shared helper
+                Set-GuiImageSource -Control $SysInfoEditionImage -EmojiCharacter $emojiMappings.SysInfoEditionImage
+                Set-GuiImageSource -Control $SysInfoVersionImage -EmojiCharacter $emojiMappings.SysInfoVersionImage
+                Set-GuiImageSource -Control $SysInfoArchitectureImage -EmojiCharacter $emojiMappings.SysInfoArchitectureImage
+                Set-GuiImageSource -Control $SysInfoComputerNameImage -EmojiCharacter $emojiMappings.SysInfoComputerNameImage
+                Set-GuiImageSource -Control $SysInfoRAMImage -EmojiCharacter $emojiMappings.SysInfoRAMImage
+                Set-GuiImageSource -Control $SysInfoDiskImage -EmojiCharacter $emojiMappings.SysInfoDiskImage
+                if ($SendErrorLogsImage) {
+                    Set-GuiImageSource -Control $SendErrorLogsImage -EmojiCharacter $emojiMappings.SendErrorLogsImage
                 }
 
                 # Task 2: Compatibility indicator with colored status text.
