@@ -3381,7 +3381,7 @@ function Write-StyledMessage {
         [switch]$NoNewline
     )
     if ($Global:GuiSessionActive) {
-        Write-Warning "[WINTOOLKIT_STYLED_MESSAGE_TAG] ${Type}: ${Text}"
+        Write-Warning "[WINTOOLKIT_STYLED_MESSAGE_TAG] ${Type}: $Text"
         return
     }
     $style = (Get-MsgStyles)[$Type]

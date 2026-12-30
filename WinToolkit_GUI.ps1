@@ -18,7 +18,7 @@ $Global:GuiSessionActive = $true
 # =============================================================================
 # GUI VERSION CONFIGURATION (Separate from Core Version)
 # =============================================================================
-$Global:GuiVersion = "3.1.0 (Build 15)"  # Format: CoreVersion.GuiBuildNumber
+$Global:GuiVersion = "3.1.0 (Build 16)"  # Format: CoreVersion.GuiBuildNumber
 
 # =============================================================================
 # CONFIGURATION AND CONSTANTS
@@ -498,6 +498,111 @@ function Stop-GuiTranscript {
     }
 }
 
+function Set-GuiImageSource {
+    <#
+    .SYNOPSIS
+        Imposta l'origine di un controllo Image WPF caricando un'icona emoji o un file immagine.
+
+    .DESCRIPTION
+        Helper DRY che incapsula Get-EmojiIconPath -> Test-Path -> BitmapImage -> .Source
+        con try/catch unificato. Evita di duplicare lo stesso blocco in più punti del GUI.
+
+    .PARAMETER Control
+        Controllo Image WPF di destinazione.
+
+    .PARAMETER EmojiCharacter
+        Chiave emoji da passare a Get-EmojiIconPath.
+
+    .PARAMETER ImagePath
+        Percorso diretto a un file immagine (alternativa a EmojiCharacter).
+
+    .PARAMETER LogWarningKey
+        Chiave di localizzazione per il messaggio di warning in caso di errore (opzionale).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)]
+        [System.Windows.Controls.Image]$Control,
+
+        [Parameter(Mandatory=$false)]
+        [string]$EmojiCharacter,
+
+        [Parameter(Mandatory=$false)]
+        [string]$ImagePath,
+
+        [Parameter(Mandatory=$false)]
+        [string]$LogWarningKey
+    )
+
+    if (-not $Control) { return }
+
+    try {
+        $iconPath = $null
+        if ($PSBoundParameters.ContainsKey('ImagePath') -and $ImagePath) {
+            $iconPath = $ImagePath
+        }
+        elseif ($PSBoundParameters.ContainsKey('EmojiCharacter') -and $EmojiCharacter) {
+            $iconPath = Get-EmojiIconPath -EmojiCharacter $EmojiCharacter
+        }
+
+        if ($iconPath -and (Test-Path $iconPath)) {
+            $Control.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri]$iconPath)
+        }
+    }
+    catch {
+        if ($LogWarningKey) {
+            Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc $LogWarningKey)
+        }
+    }
+}
+
+
+
+function Write-GuiLog {
+    <#
+    .SYNOPSIS
+        Wrapper tipizzato attorno a Write-UnifiedLog con colori predefiniti per tipo.
+
+    .DESCRIPTION
+        Elimina la ripetizione dei codici colore esadecimali ("#FFA500", "#FF0000",
+        "#00FF00", "#00CED1") in ogni chiamata a Write-UnifiedLog.
+        Se GuiColor non e' specificato, viene usato il default per il tipo.
+
+    .PARAMETER Type
+        Tipo di messaggio: Info, Warning, Error, Success, Progress.
+
+    .PARAMETER Message
+        Messaggio da registrare (già localizzato o letterale).
+
+    .PARAMETER GuiColor
+        Colore esadecimale opzionale. Se omesso, si usa il default del tipo.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)]
+        [ValidateSet('Info','Warning','Error','Success','Progress')]
+        [string]$Type,
+
+        [Parameter(Mandatory=$true)]
+        [string]$Message,
+
+        [string]$GuiColor
+    )
+
+    if (-not $GuiColor) {
+        switch ($Type) {
+            'Info'    { $GuiColor = "#00CED1" }
+            'Warning' { $GuiColor = "#FFA500" }
+            'Error'   { $GuiColor = "#FF0000" }
+            'Success' { $GuiColor = "#00FF00" }
+            'Progress' { $GuiColor = "#2196F3" }
+            default   { $GuiColor = "#B0B0B0" }
+        }
+    }
+
+    Write-UnifiedLog -Type $Type -Message $Message -GuiColor $GuiColor
+}
+
 
 
 # =============================================================================
@@ -523,8 +628,8 @@ function Initialize-CoreScript {
 
     try {
         # Show loading screen
-        Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.resourceInitializationCoreScriptLoading') -GuiColor "#00CED1"
-        Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.pleaseWaitOperationInProgress') -GuiColor "#FFA500"
+        Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.resourceInitializationCoreScriptLoading')
+        Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.pleaseWaitOperationInProgress')
 
         # Create cache directory if it doesn't exist
         $cacheDir = Split-Path $Global:CoreConfig.LocalCachePath -Parent
@@ -547,25 +652,25 @@ function Initialize-CoreScript {
                     # Extract the numeric part for comparison (e.g. "2.5.1" from "2.5.1 (Build 6)")
                     if ($localCoreFullVersion -match '(\d+(?:\.\d+){0,3})') {
                         $localCoreNumericVersion = [version]$matches[1]
-                        Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.localCoreVersionFound0Numeric1' -Args @($localCoreFullVersion, $localCoreNumericVersion)) -GuiColor "#00CED1"
+                        Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.localCoreVersionFound0Numeric1' -Args @($localCoreFullVersion, $localCoreNumericVersion))
                     }
                     else {
-                        Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.unableToExtractNumericPartFromLocale0IAssume000ForComparison' -Args @($localCoreFullVersion)) -GuiColor "#FFA500"
+                        Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.unableToExtractNumericPartFromLocale0IAssume000ForComparison' -Args @($localCoreFullVersion))
                     }
                 }
                 else {
-                    Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.unableToExtractVersionFromLocalCacheIAssume000ForComparison') -GuiColor "#FFA500"
+                    Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.unableToExtractVersionFromLocalCacheIAssume000ForComparison')
                 }
             }
             catch {
-                Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.errorReadingLocalCacheVersion0' -Args @($($_.Exception.Message))) -GuiColor "#FFA500"
+                Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.errorReadingLocalCacheVersion0' -Args @($($_.Exception.Message)))
             }
         }
 
         # 2. Retrieve the remote Core Script version
         $remoteCoreNumericVersion = [version]"0.0.0"
         $remoteCoreFullVersion = "Unknown"
-        Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.remoteCoreScriptVersionRecovery') -GuiColor "#00CED1"
+        Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.remoteCoreScriptVersionRecovery')
         try {
             # Use Invoke-RestMethod to retrieve the complete content for robust parsing
             $remoteRawContent = Invoke-RestMethod -Uri $Global:CoreConfig.RemoteUrl -UseBasicParsing -ErrorAction Stop
@@ -573,18 +678,18 @@ function Initialize-CoreScript {
                 $remoteCoreFullVersion = $matches[1]
                 if ($remoteCoreFullVersion -match '(\d+(?:\.\d+){0,3})') {
                     $remoteCoreNumericVersion = [version]$matches[1]
-                    Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.remoteCoreVersionDetected0Numeric1' -Args @($remoteCoreFullVersion, $remoteCoreNumericVersion)) -GuiColor "#00CED1"
+                    Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.remoteCoreVersionDetected0Numeric1' -Args @($remoteCoreFullVersion, $remoteCoreNumericVersion))
                 }
                 else {
-                    Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.unableToExtractNumericPartFromRemoteVersion0IAssume000ForComparison' -Args @($remoteCoreFullVersion)) -GuiColor "#FFA500"
+                    Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.unableToExtractNumericPartFromRemoteVersion0IAssume000ForComparison' -Args @($remoteCoreFullVersion))
                 }
             }
             else {
-                Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.unableToExtractRemoteVersionFromCoreScriptIAssume000ForComparison') -GuiColor "#FFA500"
+                Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.unableToExtractRemoteVersionFromCoreScriptIAssume000ForComparison')
             }
         }
         catch {
-            Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.failedToGetRemoteVersion0AForcedDownloadOrFallbackMayBeRequired' -Args @($($_.Exception.Message))) -GuiColor "#FFA500"
+            Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.failedToGetRemoteVersion0AForcedDownloadOrFallbackMayBeRequired' -Args @($($_.Exception.Message)))
         }
 
         # 3. Determine whether the Core Script needs to be downloaded
@@ -598,26 +703,26 @@ function Initialize-CoreScript {
         }
 
         if (-not $cacheExists) {
-            Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.noLocalCacheFoundForcedDownload') -GuiColor "#00CED1"
+            Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.noLocalCacheFoundForcedDownload')
             $shouldDownload = $true
         }
         elseif ($remoteCoreNumericVersion -gt $localCoreNumericVersion) {
-            Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.newCoreVersion0AvailableCurrent1DownloadInProgress' -Args @($remoteCoreFullVersion, $localCoreFullVersion)) -GuiColor "#00CED1"
+            Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.newCoreVersion0AvailableCurrent1DownloadInProgress' -Args @($remoteCoreFullVersion, $localCoreFullVersion))
             $shouldDownload = $true
         }
         elseif ($cacheExpired) {
-            Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.localCacheExpiredAge0MinutesDownloadToUpdate' -Args @($([Math]::Round($cacheAge.TotalMinutes, 1)))) -GuiColor "#FFA500"
+            Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.localCacheExpiredAge0MinutesDownloadToUpdate' -Args @($([Math]::Round($cacheAge.TotalMinutes, 1))))
             $shouldDownload = $true
         }
         else {
-            Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.validAndUpdatedLocalCacheV0CacheUsage' -Args @($localCoreFullVersion)) -GuiColor "#00FF00"
+            Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.validAndUpdatedLocalCacheV0CacheUsage' -Args @($localCoreFullVersion))
             $coreContent = Get-Content $Global:CoreConfig.LocalCachePath -Raw -Encoding UTF8
             $usedCache = $true
             $Global:CoreScriptVersion = $localCoreFullVersion
         }
 
         if ($shouldDownload) {
-            Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.downloadCoreScriptFromGitHub') -GuiColor "#00CED1"
+            Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.downloadCoreScriptFromGitHub')
             Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.url0' -Args @($($Global:CoreConfig.RemoteUrl))) -GuiColor "#808080"
 
             try {
@@ -630,31 +735,31 @@ function Initialize-CoreScript {
 
                 Invoke-WebRequest @downloadParams
                 $coreContent = Get-Content $Global:CoreConfig.LocalCachePath -Raw -Encoding UTF8
-                Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.coreScriptDownloadedSuccessfully') -GuiColor "#00FF00"
-                Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.cached0' -Args @($($Global:CoreConfig.LocalCachePath))) -GuiColor "#00CED1"
+                Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.coreScriptDownloadedSuccessfully')
+                Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.cached0' -Args @($($Global:CoreConfig.LocalCachePath)))
 
                 # Extract the version from the newly downloaded Core (full string for display)
                 if ($coreContent -match '\$ToolkitVersion\s*=\s*"([^"]+)"') {
                     $Global:CoreScriptVersion = $matches[1]
-                    Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.coreVersionDownloaded0' -Args @($Global:CoreScriptVersion)) -GuiColor "#00FF00"
+                    Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.coreVersionDownloaded0' -Args @($Global:CoreScriptVersion))
                 }
                 else {
-                    Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.unableToExtractVersionFromNewlyDownloadedCore') -GuiColor "#FFA500"
+                    Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.unableToExtractVersionFromNewlyDownloadedCore')
                     $Global:CoreScriptVersion = "Unknown"
                 }
 
             }
             catch {
-                Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.downloadFailed0' -Args @($($_.Exception.Message))) -GuiColor "#FFA500"
+                Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.downloadFailed0' -Args @($($_.Exception.Message)))
 
                 if ($cacheExists -and $Global:CoreConfig.FallbackToCache) {
-                    Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.usingLocalCacheExpiredOrOlderButAvailableAsAFallback') -GuiColor "#FFA500"
+                    Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.usingLocalCacheExpiredOrOlderButAvailableAsAFallback')
                     $coreContent = Get-Content $Global:CoreConfig.LocalCachePath -Raw -Encoding UTF8
                     $usedCache = $true
                     # Re-extract the version from the cache as a fallback
                     if ($coreContent -match '\$ToolkitVersion\s*=\s*"([^"]+)"') {
                         $Global:CoreScriptVersion = $matches[1]
-                        Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.coreVersionFromFallbackCache0' -Args @($Global:CoreScriptVersion)) -GuiColor "#00FF00"
+                        Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.coreVersionFromFallbackCache0' -Args @($Global:CoreScriptVersion))
                     }
                 }
                 else {
@@ -678,14 +783,14 @@ function Initialize-CoreScript {
         $Global:CoreScriptContent = $coreContent
         $Global:CoreScriptLoaded = $true
 
-        Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.initializationCompleteGuiReadyToUse') -GuiColor "#00FF00"
+        Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.initializationCompleteGuiReadyToUse')
         Write-Host ""
 
         return $true
     }
     catch {
-        Write-UnifiedLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.criticalErrorWhileLoadingCore0' -Args @($($_.Exception.Message))) -GuiColor "#FF0000"
-        Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.tipManuallyDownloadWintoolkitPs1From') -GuiColor "#00CED1"
+        Write-GuiLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.criticalErrorWhileLoadingCore0' -Args @($($_.Exception.Message)))
+        Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.tipManuallyDownloadWintoolkitPs1From')
         Write-UnifiedLog -Type 'Info' -Message "   $($Global:CoreConfig.RemoteUrl)" -GuiColor "#808080"
         Write-UnifiedLog -Type 'Info' -Message ("   " + (Get-SourceTextLoc 'uiText.andSaveItIn0' -Args @($($Global:CoreConfig.LocalCachePath)))) -GuiColor "#808080"
 
@@ -767,14 +872,14 @@ function Test-EmojiIcons {
         [Parameter(Mandatory = $true)][string]$LocalPath,
         [Parameter(Mandatory = $true)][string]$RemotePath
     )
-    Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.ensuringAllRequiredIconsAreAvailableLocally') -GuiColor "#00CED1"
+    Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.ensuringAllRequiredIconsAreAvailableLocally')
     try {
         foreach ($key in $EmojiMap.Keys) {
             $emojiChar = $EmojiMap[$key]
             $localIconFile = Get-EmojiIconPath -EmojiCharacter $emojiChar
 
             if ([string]::IsNullOrEmpty($localIconFile)) {
-                Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.couldNotGetLocalPathForEmoji0Skipping' -Args @($emojiChar)) -GuiColor "#FFA500"
+                Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.couldNotGetLocalPathForEmoji0Skipping' -Args @($emojiChar))
                 continue
             }
 
@@ -782,20 +887,20 @@ function Test-EmojiIcons {
                 $fileName = Split-Path $localIconFile -Leaf
                 $remoteIconUri = "$RemotePath/$fileName"
 
-                Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.downloadingIconFor0From1' -Args @($emojiChar, $remoteIconUri)) -GuiColor "#00CED1"
+                Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.downloadingIconFor0From1' -Args @($emojiChar, $remoteIconUri))
                 try {
                     Invoke-WebRequest -Uri $remoteIconUri -OutFile $localIconFile -UseBasicParsing -ErrorAction Stop | Out-Null
-                    Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.downloaded0' -Args @($fileName)) -GuiColor "#00FF00"
+                    Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.downloaded0' -Args @($fileName))
                 }
                 catch {
-                    Write-UnifiedLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.failedToDownloadIcon01' -Args @($fileName, $($_.Exception.Message))) -GuiColor "#FF0000"
+                    Write-GuiLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.failedToDownloadIcon01' -Args @($fileName, $($_.Exception.Message)))
                 }
             }
         }
-        Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.iconAvailabilityCheckCompleted') -GuiColor "#00FF00"
+        Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.iconAvailabilityCheckCompleted')
     }
     catch {
-        Write-UnifiedLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorDuringIconSynchronization0' -Args @($($_.Exception.Message))) -GuiColor "#FF0000"
+        Write-GuiLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorDuringIconSynchronization0' -Args @($($_.Exception.Message)))
     }
 }
 
@@ -830,7 +935,7 @@ function Send-ErrorLogs {
         to facilitate GUI bug reporting.
     #>
     try {
-        Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.preparingGuiErrorLogForReporting') -GuiColor "#00CED1"
+        Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.preparingGuiErrorLogForReporting')
 
         # Include the main GUI log and the most recent Core transcripts
         $recentLogFiles = @($mainLog) # The GUI log itself
@@ -846,7 +951,7 @@ function Send-ErrorLogs {
         $recentLogFiles = $recentLogFiles | Select-Object -Unique # Remove duplicates
 
         if (-not $recentLogFiles) {
-            Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.noGuiOrCoreLogFilesFoundForReporting') -GuiColor "#FFA500"
+            Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.noGuiOrCoreLogFilesFoundForReporting')
             return
         }
 
@@ -942,10 +1047,10 @@ Attach this zip file when reporting issues. The CorrelationId links logs across 
                 Remove-Job -Job $compressionJob -Force -ErrorAction SilentlyContinue
             }
 
-            Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.supportLogPackageCreated0' -Args @($zipPath)) -GuiColor "#00FF00"
+            Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.supportLogPackageCreated0' -Args @($zipPath))
         }
         else {
-            Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.compressArchiveNotAvailableGuiReportSavedIn0' -Args @($tempReportPath)) -GuiColor "#FFA500"
+            Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.compressArchiveNotAvailableGuiReportSavedIn0' -Args @($tempReportPath))
             $zipPath = $tempReportPath # If it cannot be zipped, use the .txt path for the final message
         }
 
@@ -957,10 +1062,10 @@ Attach this zip file when reporting issues. The CorrelationId links logs across 
         # Open the default browser to the GitHub Issues page
         try {
             Start-Process -FilePath "https://github.com/Magnetarman/WinToolkit/issues/new?template=bug_report.yml"
-            Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.browserOpenForReportingOnGithub') -GuiColor "#00CED1"
+            Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.browserOpenForReportingOnGithub')
         }
         catch {
-            Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.unableToOpenBrowser0' -Args @($($_.Exception.Message))) -GuiColor "#FFA500"
+            Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.unableToOpenBrowser0' -Args @($($_.Exception.Message)))
         }
 
         # Write the final message to the Output box
@@ -975,10 +1080,10 @@ Attach this zip file when reporting issues. The CorrelationId links logs across 
                 $outputTextBox.ScrollToEnd()
             })
 
-        Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.operationCompleted') -GuiColor "#00FF00"
+        Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.operationCompleted')
     }
     catch {
-        Write-UnifiedLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorPreparingGuiLogs0' -Args @($($_.Exception.Message))) -GuiColor "#FF0000"
+        Write-GuiLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorPreparingGuiLogs0' -Args @($($_.Exception.Message)))
     }
 }
 
@@ -1074,7 +1179,7 @@ if (-not $coreLoaded) {
 # EXECUTE CORE SCRIPT (SCOPE FIX)
 # ==========================================
 try {
-    Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.loadingCoreFunctionsIntoMemoryGlobalScope') -GuiColor "#00CED1"
+    Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.loadingCoreFunctionsIntoMemoryGlobalScope')
 
     # Dot-sourcing in the current scope (Script/Global)
     # Use the local path ensured by Initialize-CoreScript
@@ -1083,23 +1188,23 @@ try {
     # Retrieve $menuStructure after loading
     if ($menuStructure) {
         $Global:MenuStructure = $menuStructure
-        Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.menuStructureLoadedCategories0' -Args @($($Global:MenuStructure.Count))) -GuiColor "#00FF00"
+        Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.menuStructureLoadedCategories0' -Args @($($Global:MenuStructure.Count)))
     }
     else {
-        Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.0NotFoundAfterLoading' -Args @($menuStructure)) -GuiColor "#FFA500"
+        Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.0NotFoundAfterLoading' -Args @($menuStructure))
     }
 
     # Verify critical functions
     if (Get-Command 'Get-SystemInfo' -ErrorAction SilentlyContinue) {
-        Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.getSysteminfoFunctionAvailable') -GuiColor "#00FF00"
+        Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.getSysteminfoFunctionAvailable')
     }
     else {
-        Write-UnifiedLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.getSysteminfoFunctionNotFound') -GuiColor "#FF0000"
+        Write-GuiLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.getSysteminfoFunctionNotFound')
     }
 
 }
 catch {
-    Write-UnifiedLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorDuringDotSourcingCore0' -Args @($($_.Exception.Message))) -GuiColor "#FF0000"
+    Write-GuiLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorDuringDotSourcingCore0' -Args @($($_.Exception.Message)))
 }
 
 # =============================================================================
@@ -1655,7 +1760,7 @@ $xaml = @"
 
 # Create window
 try {
-    Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.creatingWpfWindow') -GuiColor "#00CED1"
+    Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.creatingWpfWindow')
     $window = [Windows.Markup.XamlReader]::Parse($xaml)
 
     # Setup Window Icon (Favicon & Taskbar) - Remote Fallback
@@ -1674,13 +1779,13 @@ try {
         }
     }
     catch {
-        Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.failedToLoadOrDownloadWindowIcon0' -Args @($($_.Exception.Message))) -GuiColor "#FFA500"
+        Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.failedToLoadOrDownloadWindowIcon0' -Args @($($_.Exception.Message)))
     }
 
-    Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.windowCreatedSuccessfully') -GuiColor "#00FF00"
+    Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.windowCreatedSuccessfully')
 }
 catch {
-    Write-UnifiedLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.failedToCreateWindow0' -Args @($($_.Exception.Message))) -GuiColor "#FF0000"
+    Write-GuiLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.failedToCreateWindow0' -Args @($($_.Exception.Message)))
     Read-Host (Get-SourceTextLoc 'uiText.pressEnterToExit')
     exit
 }
@@ -1758,22 +1863,30 @@ function Initialize-LanguageComboBox {
 
 
 function Apply-GuiLocalization {
-    Set-TextBlockText $LanguageLabelText (Get-SourceTextLoc 'gui.languageLabel')
+    $simpleLabels = @(
+        @{ Control = $LanguageLabelText; Key = 'gui.languageLabel' }
+        @{ Control = $SendErrorLogsText; Key = 'gui.sendErrorLogs' }
+        @{ Control = $SysInfoEditionLabel; Key = 'gui.windowsEdition' }
+        @{ Control = $SysInfoVersionLabel; Key = 'gui.version' }
+        @{ Control = $SysInfoArchitectureLabel; Key = 'gui.architecture' }
+        @{ Control = $SysInfoScriptCompatibilityLabel; Key = 'gui.scriptFeatures' }
+        @{ Control = $SysInfoBitlockerLabel; Key = 'gui.bitlockerStatus' }
+        @{ Control = $SysInfoComputerNameLabel; Key = 'gui.pcName' }
+        @{ Control = $SysInfoRAMLabel; Key = 'gui.ram' }
+        @{ Control = $SysInfoDiskLabel; Key = 'gui.disk' }
+        @{ Control = $AvailableFunctionsText; Key = 'gui.availableFunctions' }
+        @{ Control = $OutputLogsText; Key = 'gui.outputLogs' }
+        @{ Control = $ExecuteButtonText; Key = 'gui.executeScripts' }
+    )
+    foreach ($entry in $simpleLabels) {
+        if ($entry.Control) {
+            Set-TextBlockText $entry.Control (Get-SourceTextLoc $entry.Key)
+        }
+    }
+
     Set-TextBlockText $GuiEditionVersionsText (Get-SourceTextLoc 'gui.editionVersionsFormat' -Args @($Global:GuiVersion, $Global:CoreScriptVersion))
-    Set-TextBlockText $SendErrorLogsText (Get-SourceTextLoc 'gui.sendErrorLogs')
     Set-TextBlockText $SysInfoTitleText "▬▬ $(Get-SourceTextLoc 'gui.systemInfo') ▬▬"
     Set-TextBlockText $HardwareTitleText "▬▬ $(Get-SourceTextLoc 'gui.hardware') ▬▬"
-    Set-TextBlockText $SysInfoEditionLabel (Get-SourceTextLoc 'gui.windowsEdition')
-    Set-TextBlockText $SysInfoVersionLabel (Get-SourceTextLoc 'gui.version')
-    Set-TextBlockText $SysInfoArchitectureLabel (Get-SourceTextLoc 'gui.architecture')
-    Set-TextBlockText $SysInfoScriptCompatibilityLabel (Get-SourceTextLoc 'gui.scriptFeatures')
-    Set-TextBlockText $SysInfoBitlockerLabel (Get-SourceTextLoc 'gui.bitlockerStatus')
-    Set-TextBlockText $SysInfoComputerNameLabel (Get-SourceTextLoc 'gui.pcName')
-    Set-TextBlockText $SysInfoRAMLabel (Get-SourceTextLoc 'gui.ram')
-    Set-TextBlockText $SysInfoDiskLabel (Get-SourceTextLoc 'gui.disk')
-    Set-TextBlockText $AvailableFunctionsText (Get-SourceTextLoc 'gui.availableFunctions')
-    Set-TextBlockText $OutputLogsText (Get-SourceTextLoc 'gui.outputLogs')
-    Set-TextBlockText $ExecuteButtonText (Get-SourceTextLoc 'gui.executeScripts')
 
     if ($SysInfoScriptCompatibility -and $SysInfoScriptCompatibility.Text -match '^(Complete|Completa)$') {
         $SysInfoScriptCompatibility.Text = Get-SourceTextLoc 'gui.complete'
@@ -1785,7 +1898,6 @@ function Apply-GuiLocalization {
         $SysInfoScriptCompatibility.Text = Get-SourceTextLoc 'gui.unsupported'
     }
 }
-
 Initialize-LanguageComboBox
 Apply-GuiLocalization
 
@@ -1804,46 +1916,12 @@ if ($LanguageComboBox) {
 
 # Set up ExecuteButton with the new style and initialize icons
 try {
-    # Initialize the Execute button icon
-    if ($ExecuteButtonImage) {
-        try {
-            $playIconPath = Get-EmojiIconPath -EmojiCharacter $emojiMappings.ExecuteButtonImage
-            if ($playIconPath -and (Test-Path $playIconPath)) {
-                $ExecuteButtonImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri]$playIconPath)
-            }
-        }
-        catch {
-            Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.couldNotLoadExecutebuttonIcon') -GuiColor "#FFA500"
-        }
-    }
+    # Initialize icons via shared helper
+    Set-GuiImageSource -Control $ExecuteButtonImage -EmojiCharacter $emojiMappings.ExecuteButtonImage -LogWarningKey 'uiText.couldNotLoadExecutebuttonIcon'
+    Set-GuiImageSource -Control $CategorySystemImage -EmojiCharacter $emojiMappings.CategorySystem -LogWarningKey 'uiText.couldNotLoadCategorysystemIcon'
+    Set-GuiImageSource -Control $OutputLogImage -EmojiCharacter $emojiMappings.OutputLogImage -LogWarningKey 'uiText.couldNotLoadOutputlogIcon'
 
-    # Initialize the CategorySystem (Gear) icon for "Available Functions"
-    if ($CategorySystemImage) {
-        try {
-            $gearIconPath = Get-EmojiIconPath -EmojiCharacter $emojiMappings.CategorySystem
-            if ($gearIconPath -and (Test-Path $gearIconPath)) {
-                $CategorySystemImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri]$gearIconPath)
-            }
-        }
-        catch {
-            Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.couldNotLoadCategorysystemIcon') -GuiColor "#FFA500"
-        }
-    }
-
-    # Initialize the OutputLog (Notebook) icon
-    if ($OutputLogImage) {
-        try {
-            $logIconPath = Get-EmojiIconPath -EmojiCharacter $emojiMappings.OutputLogImage
-            if ($logIconPath -and (Test-Path $logIconPath)) {
-                $OutputLogImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri]$logIconPath)
-            }
-        }
-        catch {
-            Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.couldNotLoadOutputlogIcon') -GuiColor "#FFA500"
-        }
-    }
-
-    # Initialize the Tool icon (WinToolkit logo header) - Remote fallback
+    # Initialize the Tool icon (WinToolkit logo header) - Remote fallback (logica ICO, non emoji)
     if ($ToolIconImage) {
         try {
             $localImgDir = Join-Path $env:LOCALAPPDATA "WinToolkit\images"
@@ -1869,14 +1947,14 @@ try {
             }
         }
         catch {
-            Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.couldNotLoadTooliconimage0' -Args @($($_.Exception.Message))) -GuiColor "#FFA500"
+            Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.couldNotLoadTooliconimage0' -Args @($($_.Exception.Message)))
         }
     }
 
-    Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.executebuttonConfiguredWithPillShapedStyleAndPlayIcon') -GuiColor "#00FF00"
+    Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.executebuttonConfiguredWithPillShapedStyleAndPlayIcon')
 }
 catch {
-    Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.couldNotConfigureExecutebutton') -GuiColor "#FFA500"
+    Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.couldNotConfigureExecutebutton')
 }
 
 # =============================================================================
@@ -1889,7 +1967,7 @@ function Update-SystemInformationPanel {
         $sysInfo = Get-SystemInfo
 
         if (-not $sysInfo) {
-            Write-UnifiedLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.failedToRetrieveSystemInformationFromCore') -GuiColor "#FF0000"
+            Write-GuiLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.failedToRetrieveSystemInformationFromCore')
             return
         }
 
@@ -1903,21 +1981,15 @@ function Update-SystemInformationPanel {
                 $SysInfoRAM.Text = "$($sysInfo.TotalRAM) GB"
                 $SysInfoDisk.Text = Get-SourceTextLoc 'gui.diskFreeFormat' -Args @($sysInfo.FreePercentage, $sysInfo.FreeDisk, $sysInfo.TotalDisk)
 
-                # Set image sources
-                try {
-                    $SysInfoEditionImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri](Get-EmojiIconPath -EmojiCharacter $emojiMappings.SysInfoEditionImage))
-                    $SysInfoVersionImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri](Get-EmojiIconPath -EmojiCharacter $emojiMappings.SysInfoVersionImage))
-                    $SysInfoArchitectureImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri](Get-EmojiIconPath -EmojiCharacter $emojiMappings.SysInfoArchitectureImage))
-                    $SysInfoComputerNameImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri](Get-EmojiIconPath -EmojiCharacter $emojiMappings.SysInfoComputerNameImage))
-                    $SysInfoRAMImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri](Get-EmojiIconPath -EmojiCharacter $emojiMappings.SysInfoRAMImage))
-                    $SysInfoDiskImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri](Get-EmojiIconPath -EmojiCharacter $emojiMappings.SysInfoDiskImage))
-
-                    if ($SendErrorLogsImage) {
-                        $SendErrorLogsImage.Source = New-Object System.Windows.Media.Imaging.BitmapImage([uri](Get-EmojiIconPath -EmojiCharacter $emojiMappings.SendErrorLogsImage))
-                    }
-                }
-                catch {
-                    Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.couldNotLoadSomeIcons0' -Args @($($_.Exception.Message))) -GuiColor "#FFA500"
+                # Set image sources via shared helper
+                Set-GuiImageSource -Control $SysInfoEditionImage -EmojiCharacter $emojiMappings.SysInfoEditionImage
+                Set-GuiImageSource -Control $SysInfoVersionImage -EmojiCharacter $emojiMappings.SysInfoVersionImage
+                Set-GuiImageSource -Control $SysInfoArchitectureImage -EmojiCharacter $emojiMappings.SysInfoArchitectureImage
+                Set-GuiImageSource -Control $SysInfoComputerNameImage -EmojiCharacter $emojiMappings.SysInfoComputerNameImage
+                Set-GuiImageSource -Control $SysInfoRAMImage -EmojiCharacter $emojiMappings.SysInfoRAMImage
+                Set-GuiImageSource -Control $SysInfoDiskImage -EmojiCharacter $emojiMappings.SysInfoDiskImage
+                if ($SendErrorLogsImage) {
+                    Set-GuiImageSource -Control $SendErrorLogsImage -EmojiCharacter $emojiMappings.SendErrorLogsImage
                 }
 
                 # Task 2: Compatibility indicator with colored status text.
@@ -1979,14 +2051,14 @@ function Update-SystemInformationPanel {
                     }
                 }
                 catch {
-                    Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.couldNotCheckBitlockerStatus0' -Args @($($_.Exception.Message))) -GuiColor "#FFA500"
+                    Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.couldNotCheckBitlockerStatus0' -Args @($($_.Exception.Message)))
                 }
             })
 
-        Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.systemInformationPanelUpdated3BlockLayout') -GuiColor "#00FF00"
+        Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.systemInformationPanelUpdated3BlockLayout')
     }
     catch {
-        Write-UnifiedLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorUpdatingSystemInformation0' -Args @($($_.Exception.Message))) -GuiColor "#FF0000"
+        Write-GuiLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorUpdatingSystemInformation0' -Args @($($_.Exception.Message)))
     }
 }
 
@@ -1997,13 +2069,13 @@ function Update-SystemInformationPanel {
 
 function Update-ActionsPanel {
     try {
-        Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.generatingDynamicMenuFromCore0' -Args @($menuStructure)) -GuiColor "#00CED1"
+        Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.generatingDynamicMenuFromCore0' -Args @($menuStructure))
 
         $window.Dispatcher.Invoke([Action] {
                 $actionsPanel.Children.Clear()
 
                 if ($Global:MenuStructure.Count -eq 0) {
-                    Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.0IsEmptyUsingFallbackStaticMenu' -Args @($menuStructure)) -GuiColor "#FFA500"
+                    Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.0IsEmptyUsingFallbackStaticMenu' -Args @($menuStructure))
                     return
                 }
 
@@ -2102,11 +2174,11 @@ function Update-ActionsPanel {
                     }
                 }
 
-                Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.dynamicMenuGenerated0Categories' -Args @($($Global:MenuStructure.Count))) -GuiColor "#00FF00"
+                Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.dynamicMenuGenerated0Categories' -Args @($($Global:MenuStructure.Count)))
             })
     }
     catch {
-        Write-UnifiedLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorGeneratingDynamicMenu0' -Args @($($_.Exception.Message))) -GuiColor "#FF0000"
+        Write-GuiLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorGeneratingDynamicMenu0' -Args @($($_.Exception.Message)))
     }
 }
 
@@ -2173,7 +2245,7 @@ function Format-JobOutput {
             if ( ($status -ne $Global:LastLoggedProgress.Status) -or
                 ($percent -ne $Global:LastLoggedProgress.Percent)
             ) {
-                Write-UnifiedLog -Type 'Progress' -Message "🔄 [$activity] $status ($percent%)." -GuiColor "#2196F3"
+                Write-GuiLog -Type 'Progress' -Message "🔄 [$activity] $status ($percent%)."
                 $Global:LastLoggedProgress.Percent = $percent
                 $Global:LastLoggedProgress.Status = $status
             }
@@ -2188,7 +2260,7 @@ function Format-JobOutput {
     # Handle WINTOOLKIT_INPUT_BYPASS_TAG (New)
     if ($Line -match '\[WINTOOLKIT_INPUT_BYPASS_TAG\] Prompt:\s*(?<Prompt>.*)') {
         $promptText = $matches.Prompt
-        Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.iInteractiveInputBypassedFor0DefaultChoiceY' -Args @($promptText)) -GuiColor "#00CED1"
+        Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.iInteractiveInputBypassedFor0DefaultChoiceY' -Args @($promptText))
         return $true
     }
 
@@ -2196,14 +2268,14 @@ function Format-JobOutput {
     if ($Line -match '\[WINTOOLKIT_COUNTDOWN_BYPASS_TAG\] Message:\s*(?<Message>.*)\s*\|\s*Seconds:\s*(?<Seconds>\d+)') {
         $countdownMessage = $matches.Message
         $countdownSeconds = $matches.Seconds
-        Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.countdownBypassed01Seconds' -Args @($countdownMessage, $countdownSeconds)) -GuiColor "#00CED1"
+        Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.countdownBypassed01Seconds' -Args @($countdownMessage, $countdownSeconds))
         return $true
     }
 
     # Handle WINTOOLKIT_CONFIRMATION_BYPASS_TAG (New)
     if ($Line -match '\[WINTOOLKIT_CONFIRMATION_BYPASS_TAG\] Message:\s*(?<Message>.*)') {
         $confirmationMessage = $matches.Message
-        Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.bypassedUserConfirmationFor0DefaultResponseYes' -Args @($confirmationMessage)) -GuiColor "#00CED1"
+        Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.bypassedUserConfirmationFor0DefaultResponseYes' -Args @($confirmationMessage))
         return $true
     }
 
@@ -2282,7 +2354,7 @@ function Format-JobOutput {
     # Check for interactive input prompts
     if ($Line -match '\[INPUT\]|\[CHOICE\]|\[CONFIRM\]|\?|\[Y/N\]|press any key to continue|do you want to take the risk|premi un tasto per continuare|vuoi rischiare') {
         $Global:IsInputWaiting = $true
-        Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.interactiveInputDetected0NotSupportedInGuiMode' -Args @($Line)) -GuiColor "#FFA500"
+        Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.interactiveInputDetected0NotSupportedInGuiMode' -Args @($Line))
         return $true
     }
 
@@ -2311,7 +2383,7 @@ function Start-NextScriptJob {
             $executeButton.IsEnabled = $false
         })
 
-    Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.startExecution0' -Args @($scriptName)) -GuiColor "#00CED1"
+    Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.startExecution0' -Args @($scriptName))
 
     # Define paths needed by the job
     $coreScriptPath = $Global:CoreConfig.LocalCachePath
@@ -2429,18 +2501,27 @@ function Start-NextScriptJob {
 
 
         # Shim Invoke-WithSpinner - GUI version adapts progress reporting for scripts using Invoke-WithSpinner
-        function Invoke-WithSpinner {
-            [CmdletBinding()]
-            param(
-                [Parameter(Mandatory = $true)][string]$Activity,
-                [Parameter(Mandatory = $true)][scriptblock]$Action,
-                [Parameter(Mandatory = $false)][int]$TimeoutSeconds = 300,
-                [Parameter(Mandatory = $false)][int]$UpdateInterval = 500,
-                [Parameter(Mandatory = $false)][switch]$Process,
-                [Parameter(Mandatory = $false)][switch]$Job,
-                [Parameter(Mandatory = $false)][switch]$Timer,
-                [Parameter(Mandatory = $false)][scriptblock]$PercentUpdate
-            )
+function Invoke-WithSpinner {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$Activity,
+        [Parameter(Mandatory = $true)][scriptblock]$Action = { },
+        [Parameter(Mandatory = $false)][int]$TimeoutSeconds = 300,
+        [Parameter(Mandatory = $false)][int]$UpdateInterval = 500,
+        [Parameter(Mandatory = $false)][switch]$Process,
+        [Parameter(Mandatory = $false)][switch]$Job,
+        [Parameter(Mandatory = $false)][switch]$Timer,
+        [Parameter(Mandatory = $false)][scriptblock]$PercentUpdate,
+        [string]$Command,
+        [string[]]$Arguments = @(),
+        [string]$LogContextKey = ''
+    )
+
+    # Delegate to core's Invoke-ExternalCommandWithLog when -Command is provided
+    if ($Command) {
+        return Invoke-ExternalCommandWithLog -Command $Command -Arguments $Arguments `
+            -TimeoutSeconds $TimeoutSeconds -Activity $Activity -UpdateInterval $UpdateInterval -LogContextKey $LogContextKey
+    }
 
             $startTime = Get-Date
             $percent = 0
@@ -2637,7 +2718,7 @@ function Start-NextScriptJob {
     try {
         $Global:ScriptJob = Start-Job -ScriptBlock $jobScriptBlock -ArgumentList $coreScriptPath, $scriptName, $mainLogDirectory, $Global:SourceTextLanguageDirectory, $Global:SourceTextLanguage -Name "WinToolkit_ScriptJob_$scriptName" -ErrorAction Stop
         $Global:LastJobOutputCount = 0 # Reset output counter for new job
-        Write-UnifiedLog -Type 'Info' -Message ("   " + (Get-SourceTextLoc 'uiText.powershellJob0StartedId1' -Args @($scriptName, $($Global:ScriptJob.Id)))) -GuiColor "#00CED1"
+        Write-GuiLog -Type 'Info' -Message ("   " + (Get-SourceTextLoc 'uiText.powershellJob0StartedId1' -Args @($scriptName, $($Global:ScriptJob.Id))))
 
         # *** FIX: Restart JobMonitorTimer to process output from the new job ***
         if ($Global:JobMonitorTimer) {
@@ -2649,7 +2730,7 @@ function Start-NextScriptJob {
         # *** END FIX ***
     }
     catch {
-        Write-UnifiedLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorStartingJob01' -Args @($scriptName, $($_.Exception.Message))) -GuiColor "#FF0000"
+        Write-GuiLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorStartingJob01' -Args @($scriptName, $($_.Exception.Message)))
         Invoke-JobCompletion -JobStatus 'ErrorStarting' -JobName $scriptName
     }
 }
@@ -2703,10 +2784,10 @@ function Invoke-JobCompletion {
                     if ([string]::IsNullOrEmpty($errorMessages)) {
                         $errorMessages = Get-SourceTextLoc 'uiText.unknownErrorsOccurred'
                     }
-                    Write-UnifiedLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.0CompletedWithErrors1' -Args @($JobName, $errorMessages)) -GuiColor "#FF0000"
+                    Write-GuiLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.0CompletedWithErrors1' -Args @($JobName, $errorMessages))
                 }
                 else {
-                    Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.completed0' -Args @($JobName)) -GuiColor "#00FF00"
+                    Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.completed0' -Args @($JobName))
                 }
             }
             elseif ($JobStatus -eq 'Failed' -or $JobStatus -eq 'ErrorStarting') {
@@ -2725,10 +2806,10 @@ function Invoke-JobCompletion {
                     $errorMsg = [string]$jobResultObject.Error
                 }
                 if ([string]::IsNullOrWhiteSpace($errorMsg)) { $errorMsg = Get-SourceTextLoc 'sourceText.unknownError' }
-                Write-UnifiedLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.0Failed1' -Args @($JobName, $errorMsg)) -GuiColor "#FF0000"
+                Write-GuiLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.0Failed1' -Args @($JobName, $errorMsg))
             }
             elseif ($JobStatus -eq 'Stopped') {
-                Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.0Discontinued' -Args @($JobName)) -GuiColor "#FFA500"
+                Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.0Discontinued' -Args @($JobName))
             }
 
             if ($Global:ScriptJob) {
@@ -2749,7 +2830,7 @@ function Invoke-JobCompletion {
     # Part 2: Start the next job (OUTSIDE the Dispatcher to avoid blocking the UI)
     if ($Global:CurrentScriptIndex -lt $Global:SelectedScriptsQueue.Count) {
         $window.Dispatcher.Invoke([Action] {
-                Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.preparingTheNextScript') -GuiColor "#FFA500"
+                Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.preparingTheNextScript')
             })
 
         Start-Sleep -Milliseconds 200
@@ -2763,7 +2844,7 @@ function Invoke-JobCompletion {
                     $Global:JobMonitorTimer = $null
                 }
                 $executeButton.IsEnabled = $true
-                Write-UnifiedLog -Type 'Success' -Message "🎉 $(Get-SourceTextLoc 'gui.allExecuted')" -GuiColor "#00FF00"
+                Write-GuiLog -Type 'Success' -Message "🎉 $(Get-SourceTextLoc 'gui.allExecuted')"
                 if ($progressBar) { $progressBar.Value = 100 }
 
                 if ($Global:RebootRequired) {
@@ -2822,7 +2903,7 @@ $executeButton.Add_Click({
         $selectedScripts = @()
         $allCheckBoxes = Get-AllCheckBoxes -Container $actionsPanel
 
-        Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.total0CheckboxesFound' -Args @($($allCheckBoxes.Count))) -GuiColor "#00CED1"
+        Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.total0CheckboxesFound' -Args @($($allCheckBoxes.Count)))
 
         foreach ($checkBox in $allCheckBoxes) {
             try {
@@ -2830,17 +2911,17 @@ $executeButton.Add_Click({
                     $scriptName = $checkBox.Tag
                     if ($scriptName) {
                         $selectedScripts += $scriptName
-                        Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.selectedScript0' -Args @($scriptName)) -GuiColor "#00FF00"
+                        Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.selectedScript0' -Args @($scriptName))
                     }
                 }
             }
             catch {
-                Write-UnifiedLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.checkboxReadingError0' -Args @($($_.Exception.Message))) -GuiColor "#FFA500"
+                Write-GuiLog -Type 'Warning' -Message (Get-SourceTextLoc 'uiText.checkboxReadingError0' -Args @($($_.Exception.Message)))
             }
         }
 
         if ($selectedScripts.Count -eq 0) {
-            Write-UnifiedLog -Type 'Warning' -Message "⚠️ $(Get-SourceTextLoc 'gui.noneSelected')" -GuiColor "#FFA500"
+            Write-GuiLog -Type 'Warning' -Message "⚠️ $(Get-SourceTextLoc 'gui.noneSelected')"
             $window.Dispatcher.Invoke([Action] { $executeButton.IsEnabled = $true })
             return
         }
@@ -2871,7 +2952,7 @@ $SendErrorLogsButton.Add_Click({
             Send-ErrorLogs
         }
         catch {
-            Write-UnifiedLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorSendingLog0' -Args @($($_.Exception.Message))) -GuiColor "#FF0000"
+            Write-GuiLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorSendingLog0' -Args @($($_.Exception.Message)))
         }
     })
 
@@ -2925,30 +3006,30 @@ $window.Add_Loaded({
             Update-ActionsPanel
 
             # Show initial log message
-            Write-UnifiedLog -Type 'Success' -Message "🎉 $(Get-SourceTextLoc 'gui.initialized')" -GuiColor "#00FF00"
-            Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.coreVersion0' -Args @($Global:CoreScriptVersion)) -GuiColor "#00CED1"
-            Write-UnifiedLog -Type 'Info' -Message "💡 $(Get-SourceTextLoc 'gui.instructions')" -GuiColor "#00CED1"
+            Write-GuiLog -Type 'Success' -Message "🎉 $(Get-SourceTextLoc 'gui.initialized')"
+            Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.coreVersion0' -Args @($Global:CoreScriptVersion))
+            Write-GuiLog -Type 'Info' -Message "💡 $(Get-SourceTextLoc 'gui.instructions')"
 
             # Minimize console - DISABLED to prevent handle exhaustion crash (Win32Exception 1816)
             # Set-ConsoleWindowMinimized
         }
         catch {
-            Write-UnifiedLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorDuringInitializationLoaded0' -Args @($($_.Exception.Message))) -GuiColor "#FF0000"
+            Write-GuiLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorDuringInitializationLoaded0' -Args @($($_.Exception.Message)))
         }
     })
 
 # Cleanup handler for Window Closing to kill running jobs
 $window.Add_Closing({
         if ($Global:ScriptJob) {
-            Write-UnifiedLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.guiWindowClosedAttemptToStopTheJobInProgress') -GuiColor "#FFA500"
+            Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.guiWindowClosedAttemptToStopTheJobInProgress')
             try {
                 Stop-Job -Job $Global:ScriptJob -Force -ErrorAction SilentlyContinue | Out-Null
                 Remove-Job -Job $Global:ScriptJob -Force -ErrorAction SilentlyContinue | Out-Null
                 $Global:ScriptJob = $null
-                Write-UnifiedLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.jobInProgressStoppedAndRemoved') -GuiColor "#00FF00"
+                Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.jobInProgressStoppedAndRemoved')
             }
             catch {
-                Write-UnifiedLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorInterruptingJob0' -Args @($($_.Exception.Message))) -GuiColor "#FF0000"
+                Write-GuiLog -Type 'Error' -Message (Get-SourceTextLoc 'uiText.errorInterruptingJob0' -Args @($($_.Exception.Message)))
             }
         }
         if ($Global:JobMonitorTimer) {
