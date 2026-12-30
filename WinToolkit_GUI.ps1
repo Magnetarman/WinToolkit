@@ -407,6 +407,19 @@ function Write-UnifiedLog {
 
     # Write to console + log file via Core's Write-StyledMessage when available (DRY),
     # otherwise fall back to direct Write-Host (core not yet loaded).
+    # Normalize type: map localized or unknown types to valid English types
+    $validTypes = @('Success', 'Warning', 'Error', 'Info', 'Progress', 'Question')
+    if ($Type -notin $validTypes) {
+        # Try common Italian translations
+        switch -Wildcard ($Type.ToLower()) {
+            'inform*' { $Type = 'Info' }
+            'avvis*' { $Type = 'Warning' }
+            'error*' { $Type = 'Error' }
+            'success*' { $Type = 'Success' }
+            default { $Type = 'Info' }
+        }
+    }
+
     $coreStyledAvailable = (Get-Command 'Write-StyledMessage' -ErrorAction SilentlyContinue) -ne $null
     if ($coreStyledAvailable) {
         try {
@@ -2505,7 +2518,7 @@ function Invoke-WithSpinner {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][string]$Activity,
-        [Parameter(Mandatory = $true)][scriptblock]$Action = { },
+        [Parameter(Mandatory = $false)][scriptblock]$Action = { },
         [Parameter(Mandatory = $false)][int]$TimeoutSeconds = 300,
         [Parameter(Mandatory = $false)][int]$UpdateInterval = 500,
         [Parameter(Mandatory = $false)][switch]$Process,
@@ -3023,7 +3036,7 @@ $window.Add_Closing({
         if ($Global:ScriptJob) {
             Write-GuiLog -Type 'Info' -Message (Get-SourceTextLoc 'uiText.guiWindowClosedAttemptToStopTheJobInProgress')
             try {
-                Stop-Job -Job $Global:ScriptJob -Force -ErrorAction SilentlyContinue | Out-Null
+                Stop-Job -Job $Global:ScriptJob -ErrorAction SilentlyContinue | Out-Null
                 Remove-Job -Job $Global:ScriptJob -Force -ErrorAction SilentlyContinue | Out-Null
                 $Global:ScriptJob = $null
                 Write-GuiLog -Type 'Success' -Message (Get-SourceTextLoc 'uiText.jobInProgressStoppedAndRemoved')
