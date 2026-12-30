@@ -2638,6 +2638,21 @@ function Invoke-WithSpinner {
         }
 
 
+        # Shim Write-ProgressUpdate to emit progress tag for the GUI job output
+        function Write-ProgressUpdate {
+            param(
+                [string]$Activity,
+                [string]$Status = '',
+                [int]$Percent = 0,
+                [string]$Icon = '⏳',
+                [string]$Color = 'Green',
+                [string]$Spinner = ''
+            )
+            $safePercent = [math]::Max(0, [math]::Min(100, $Percent))
+            Write-Warning (Get-SourceTextLoc 'uiText.wintoolkitProgressTagActivity0Status1Percent2Icon3Spinner4' -Args @($Activity, $Status, $safePercent, $Icon, $Spinner))
+        }
+
+
         # Shim Write-Progress to redirect standard PowerShell progress to the GUI
         function Write-Progress {
             param(
