@@ -1164,7 +1164,7 @@ uiText.wingetNotYetReadyAttempt012SRemainWait = Winget non ancora pronto (tentat
 uiText.wingetReadyAndDatabaseUnlockedAttempt01 = Winget pronto e database sbloccato (tentativo {0}/{1}).
 uiText.wingetRestoredQuickly = Winget ripristinato velocemente.
 uiText.wingetSuccessfullyRestoredAndTested = Winget ripristinato e testato con successo.
-uiText.wintoolkitProgressTagActivity0StatusCompletedPercent100 = [WINTOOLKIT_PROGRESS_TAG] Attività: {0} | Stato: Completato | Percentuale: 100%.
+uiText.wintoolkitProgressTagActivity0StatusCompletedPercent100 = [WINTOOLKIT_PROGRESS_TAG] Attività: {0} | Stato: Completato | Percent: 100%.
 
 # -- Informational — status, progress, notes
 
@@ -1341,11 +1341,11 @@ uiText.wingetPresentButNotRespondingCorrectlyExitcode0 = Winget presente ma non 
 uiText.wintoolkitConfirmationBypassTagMessage0 = [WINTOOLKIT_CONFIRMATION_BYPASS_TAG] Messaggio: {0}.
 uiText.wintoolkitCountdownBypassTagMessage0Seconds1 = [WINTOOLKIT_COUNTDOWN_BYPASS_TAG] Messaggio: {0} | Secondi: {1}.
 uiText.wintoolkitInputBypassTagPrompt0 = [WINTOOLKIT_INPUT_BYPASS_TAG] Richiesta: {0}
-uiText.wintoolkitProgressTagActivity0Status1Percent100 = [WINTOOLKIT_PROGRESS_TAG] Attività: {0} | Stato: {1} | Percentuale: 100%.
-uiText.wintoolkitProgressTagActivity0Status1Percent2 = [WINTOOLKIT_PROGRESS_TAG] Attività: {0} | Stato: {1} | Percentuale: {2}%.
-uiText.wintoolkitProgressTagActivity0Status1Percent2Icon3Spinner4 = [WINTOOLKIT_PROGRESS_TAG] Attività: {0} | Stato: {1} | Percentuale: {2}% | Icona: {3} | Spinner: {4}.
-uiText.wintoolkitProgressTagActivity0Status1SecondiPercent2 = [WINTOOLKIT_PROGRESS_TAG] Attività: {0} | Stato: {1} secondi. | Percentuale: {2}%.
-uiText.wintoolkitProgressTagActivity0StatusInEsecuzionePercent1 = [WINTOOLKIT_PROGRESS_TAG] Attività: {0} | Stato: In esecuzione. | Percentuale: {1}%.
+uiText.wintoolkitProgressTagActivity0Status1Percent100 = [WINTOOLKIT_PROGRESS_TAG] Attività: {0} | Stato: {1} | Percent: 100%.
+uiText.wintoolkitProgressTagActivity0Status1Percent2 = [WINTOOLKIT_PROGRESS_TAG] Attività: {0} | Stato: {1} | Percent: {2}%.
+uiText.wintoolkitProgressTagActivity0Status1Percent2Icon3Spinner4 = [WINTOOLKIT_PROGRESS_TAG] Attività: {0} | Stato: {1} | Percent: {2}% | Icona: {3} | Spinner: {4}.
+uiText.wintoolkitProgressTagActivity0Status1SecondiPercent2 = [WINTOOLKIT_PROGRESS_TAG] Attività: {0} | Stato: {1} secondi. | Percent: {2}%.
+uiText.wintoolkitProgressTagActivity0StatusInEsecuzionePercent1 = [WINTOOLKIT_PROGRESS_TAG] Attività: {0} | Stato: In esecuzione. | Percent: {1}%.
 uiText.wintoolkitProgressTagActivity0StatusRunning1SecondsPercent2 = [WINTOOLKIT_PROGRESS_TAG] Activity: {0} | Status: Esecuzione in corso. ({1} secondi) | Percent: {2}%.
 uiText.wintoolkitRawHostOutputTag0 = [WINTOOLKIT_RAW_HOST_OUTPUT_TAG]{0}
 uiText.wintoolkitSessionTerminatedByUser = Sessione WinToolkit terminata dall'utente.
