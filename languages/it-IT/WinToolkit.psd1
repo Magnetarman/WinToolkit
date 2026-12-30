@@ -1350,7 +1350,7 @@ uiText.wintoolkitProgressTagActivity0StatusRunning1SecondsPercent2 = [WINTOOLKIT
 uiText.wintoolkitRawHostOutputTag0 = [WINTOOLKIT_RAW_HOST_OUTPUT_TAG]{0}
 uiText.wintoolkitSessionTerminatedByUser = Sessione WinToolkit terminata dall'utente.
 uiText.wintoolkitStyledMessageTag01 = [WINTOOLKIT_STYLED_MESSAGE_TAG] {0}: {1}
-uiText.wintoolkitStyledMessageTagInfoHeader0 = [WINTOOLKIT_STYLED_MESSAGE_TAG] Informazioni: INTESTAZIONE: {0}.
+uiText.wintoolkitStyledMessageTagInfoHeader0 = [WINTOOLKIT_STYLED_MESSAGE_TAG] Info: INTESTAZIONE: {0}.
 
 # -- Warning — warnings, cautions, recoverable issues
 
